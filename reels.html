@@ -82,7 +82,7 @@ document.getElementById("publishForm").addEventListener("submit",async e=>{
 feed.addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const id=b.dataset.id,action=b.dataset.action;try{
  if(action==="follow"){const r=reels.find(x=>x.id==id);const d=await api("/api/creators/"+r.creatorId+"/follow",{method:"POST",body:"{}"});r.following=d.following;statusBox.textContent=(d.following?"Following @":"Unfollowed @")+d.username+" · "+d.followers+" followers";render();}
  if(action==="creator-profile"){const r=reels.find(x=>x.id==id);const p=await api("/api/creators/"+r.creatorId);statusBox.textContent="@"+p.creator.username+" · "+p.followers+" followers · "+p.reelCount+" public Reels"+(p.isMe?" · Your profile":"");}
- if(action==="like"){const d=await api("/api/reels/"+id+"/like",{method:"POST",body:"{}"});const r=reels.find(x=>x.id==id);r.liked=d.liked;r.likes=d.likes;render();}
+ if(action==="like"){const d=await api("/api/reels/"+id+"/like",{method:"POST",body:"{}"});const r=reels.find(x=>x.id==id);r.liked=d.liked;r.disliked=false;r.likes=d.likes;r.dislikes=d.dislikes;render();}
  if(action==="dislike"){const d=await api("/api/reels/"+id+"/dislike",{method:"POST",body:"{}"});const r=reels.find(x=>x.id==id);r.disliked=d.disliked;r.likes=d.likes;r.dislikes=d.dislikes;r.liked=false;render();}
  if(action==="save"){const d=await api("/api/reels/"+id+"/save",{method:"POST",body:"{}"});const r=reels.find(x=>x.id==id);r.saved=d.saved;render();}
  if(action==="share"){const url=location.origin+"/reels#"+id;if(navigator.share)await navigator.share({title:"ChatSpace Reel",url});else{await navigator.clipboard.writeText(url);statusBox.textContent="Reel link copied.";}}
