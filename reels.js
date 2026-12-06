@@ -211,6 +211,10 @@ function isChatSpaceOwner(userId) {
   return Boolean(owner && owner.username.toLowerCase() === String(process.env.OWNER_USERNAME || "Owner-Deepanshu").toLowerCase());
 }
 
+try { db.exec("ALTER TABLE reel_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
+try { db.exec("ALTER TABLE reel_reports ADD COLUMN reviewed_at INTEGER"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
+try { db.exec("ALTER TABLE reel_reports ADD COLUMN reviewed_by INTEGER"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
+
 db.exec("CREATE TABLE IF NOT EXISTS copyright_claims (id INTEGER PRIMARY KEY AUTOINCREMENT, reel_id INTEGER NOT NULL, reporter_id INTEGER NOT NULL, claimant_name TEXT NOT NULL, contact TEXT NOT NULL, work_description TEXT NOT NULL, details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, reviewed_at INTEGER, reviewed_by INTEGER); CREATE INDEX IF NOT EXISTS copyright_claims_status_idx ON copyright_claims(status, created_at DESC);");
 
 router.post("/api/reels/:id/copyright-report", requireAuth, (req, res) => {
@@ -250,6 +254,23 @@ router.post("/api/owner/copyright-claims/:id/review", requireAuth, (req, res) =>
     db.prepare("UPDATE copyright_claims SET status = 'restored', reviewed_at = ?, reviewed_by = ? WHERE id = ?").run(Date.now(), req.session.user.id, claim.id);
   }
   res.json({ message: "Copyright review action saved." });
+});
+
+router.get("/api/owner/reel-reports", requireAuth, (req, res) => {
+  if (!isChatSpaceOwner(req.session.user.id)) return res.status(403).json({ error: "Owner access only." });
+  const reports = db.prepare("SELECT rr.*, r.caption, r.video_url, r.status AS reel_status, creator.username AS creator, reporter.username AS reporter FROM reel_reports rr JOIN reels r ON r.id = rr.reel_id JOIN users creator ON creator.id = r.user_id JOIN users reporter ON reporter.id = rr.user_id ORDER BY CASE rr.status WHEN 'pending' THEN 0 ELSE 1 END, rr.created_at DESC LIMIT 200").all();
+  res.json({ reports });
+});
+
+router.post("/api/owner/reel-reports/:id/review", requireAuth, (req, res) => {
+  if (!isChatSpaceOwner(req.session.user.id)) return res.status(403).json({ error: "Owner access only." });
+  const action = req.body.action;
+  if (!["dismiss", "remove"].includes(action)) return res.status(400).json({ error: "Choose dismiss or remove." });
+  const report = db.prepare("SELECT * FROM reel_reports WHERE id = ?").get(Number(req.params.id));
+  if (!report) return res.status(404).json({ error: "Report not found." });
+  if (action === "remove") db.prepare("UPDATE reels SET status = 'removed_report' WHERE id = ?").run(report.reel_id);
+  db.prepare("UPDATE reel_reports SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ?").run(action === "remove" ? "actioned" : "dismissed", Date.now(), req.session.user.id, report.id);
+  res.json({ message: action === "remove" ? "Reel removed after review." : "Report dismissed." });
 });
 
 router.post("/api/owner/reels/:id/promotional-views", requireAuth, (req, res) => {
