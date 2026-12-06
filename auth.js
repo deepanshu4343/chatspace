@@ -10,7 +10,38 @@ const path = require("path");
 const { OAuth2Client } = require("google-auth-library");
 
 const router = express.Router();
-const db = new Database(path.join(__dirname, "users.db"));
+
+// Render's filesystem is ephemeral unless a persistent disk is mounted.
+// Set DATA_DIR to the disk mount path (for example, /var/data) in Render.
+const dataDir = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : __dirname;
+
+if (process.env.DATA_DIR) {
+  require("fs").mkdirSync(dataDir, { recursive: true });
+}
+
+const dbPath = path.join(dataDir, "users.db");
+const legacyDbPath = path.join(__dirname, "users.db");
+
+// On the first boot after attaching a disk, preserve an existing local DB
+// when it is still available and the persistent copy does not exist yet.
+if (
+  dbPath !== legacyDbPath &&
+  !require("fs").existsSync(dbPath) &&
+  require("fs").existsSync(legacyDbPath)
+) {
+  const legacyDb = new Database(legacyDbPath);
+  legacyDb.backup(dbPath)
+    .then(() => legacyDb.close())
+    .catch((error) => {
+      console.error("Could not migrate legacy SQLite database:", error.message);
+      legacyDb.close();
+      process.exit(1);
+    });
+}
+
+const db = new Database(dbPath);
 
 const googleClient = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID
