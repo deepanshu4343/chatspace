@@ -3,57 +3,7 @@ const { db, requireAuth } = require("./auth");
 
 const router = express.Router();
 
-db.exec("
-  CREATE TABLE IF NOT EXISTS reels (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    video_url TEXT NOT NULL,
-    caption TEXT NOT NULL DEFAULT '',
-    created_at INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'published'
-  );
-  CREATE TABLE IF NOT EXISTS reel_likes (
-    reel_id INTEGER NOT NULL,
-    user_id INTEGER NOT NULL,
-    created_at INTEGER NOT NULL,
-    PRIMARY KEY (reel_id, user_id)
-  );
-  CREATE TABLE IF NOT EXISTS reel_comments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    reel_id INTEGER NOT NULL,
-    user_id INTEGER NOT NULL,
-    text TEXT NOT NULL,
-    created_at INTEGER NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS reel_saves (
-    reel_id INTEGER NOT NULL,
-    user_id INTEGER NOT NULL,
-    created_at INTEGER NOT NULL,
-    PRIMARY KEY (reel_id, user_id)
-  );
-  CREATE TABLE IF NOT EXISTS reel_views (
-    reel_id INTEGER NOT NULL,
-    user_id INTEGER NOT NULL,
-    viewed_at INTEGER NOT NULL,
-    PRIMARY KEY (reel_id, user_id)
-  );
-  CREATE TABLE IF NOT EXISTS reel_promotions (
-    reel_id INTEGER PRIMARY KEY,
-    extra_views INTEGER NOT NULL DEFAULT 0,
-    updated_by INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS reel_reports (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    reel_id INTEGER NOT NULL,
-    user_id INTEGER NOT NULL,
-    reason TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    UNIQUE(reel_id, user_id)
-  );
-  CREATE INDEX IF NOT EXISTS reels_feed_idx ON reels(status, created_at DESC);
-  CREATE INDEX IF NOT EXISTS reel_comments_idx ON reel_comments(reel_id, id);
-");
+db.exec("CREATE TABLE IF NOT EXISTS reels (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, video_url TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'published'); CREATE TABLE IF NOT EXISTS reel_likes (reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (reel_id, user_id)); CREATE TABLE IF NOT EXISTS reel_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS reel_saves (reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (reel_id, user_id)); CREATE TABLE IF NOT EXISTS reel_views (reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, viewed_at INTEGER NOT NULL, PRIMARY KEY (reel_id, user_id)); CREATE TABLE IF NOT EXISTS reel_promotions (reel_id INTEGER PRIMARY KEY, extra_views INTEGER NOT NULL DEFAULT 0, updated_by INTEGER NOT NULL, updated_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS reel_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, reason TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(reel_id, user_id)); CREATE INDEX IF NOT EXISTS reels_feed_idx ON reels(status, created_at DESC); CREATE INDEX IF NOT EXISTS reel_comments_idx ON reel_comments(reel_id, id);");
 
 function publicReel(row, viewerId) {
   const likes = db.prepare("SELECT COUNT(*) AS n FROM reel_likes WHERE reel_id = ?").get(row.id).n;
