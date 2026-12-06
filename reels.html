@@ -39,11 +39,50 @@ input:focus,textarea:focus{outline:none;border-color:#4de2c1;box-shadow:0 0 0 3p
 .ghost{border-radius:12px}
 @media(max-width:850px){header{height:auto;min-height:60px;padding:10px 13px;gap:10px;flex-wrap:wrap}.layout{padding:12px}.side{border-radius:17px}.reel{border-radius:16px}}
 
+
+/* YouTube-inspired desktop video discovery layout */
+body{background:#0f0f0f;color:#f1f1f1;font-family:Roboto,Arial,sans-serif}
+header{height:64px;position:sticky;top:0;z-index:30;padding:0 24px;background:#0f0f0ff5;border:0;display:flex;gap:24px}
+.brand{color:#fff;font-size:22px;white-space:nowrap;letter-spacing:-.7px}.brand:first-letter{color:#ff0033}
+header nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header nav button{background:#272727;border:0;color:#f1f1f1;border-radius:9px;padding:9px 13px;font-size:13px}
+header nav button:hover,.ghost:hover{background:#3a3a3a}
+header nav a{color:#e5e5e5;font-size:13px;padding:8px 4px}
+.layout{max-width:1800px;margin:0 auto;padding:22px 26px;display:grid;grid-template-columns:190px minmax(0,1fr) 310px;gap:24px;align-items:start}
+.left-nav{position:sticky;top:86px;display:grid;gap:6px;padding-right:12px}
+.left-nav a,.left-nav button{display:flex;align-items:center;gap:14px;padding:12px 14px;border:0;border-radius:10px;background:transparent;color:#eee;text-decoration:none;text-align:left;font-weight:500;font-size:14px}
+.left-nav a:hover,.left-nav button:hover,.left-nav .active{background:#272727}
+.left-nav .nav-icon{font-size:19px;width:22px;text-align:center}
+.left-nav .nav-divider{height:1px;background:#303030;margin:12px 4px}
+.left-nav .nav-title{font-weight:700;padding:8px 14px 4px;font-size:14px}
+.feed{height:auto;min-height:0;overflow:visible;scroll-snap-type:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:34px 18px}
+.reel{height:auto;min-height:0;max-height:none;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;overflow:visible;background:transparent;border:0;border-radius:0;box-shadow:none;scroll-snap-align:none}
+.reel video{width:100%;aspect-ratio:16/9;height:auto;max-height:none;object-fit:cover;border-radius:13px;background:#181818;cursor:pointer}
+.overlay{position:static;display:flex;align-items:flex-start;gap:10px;padding:12px 2px 0;background:none;pointer-events:auto}
+.caption{max-width:none;flex:1;line-height:1.45;text-shadow:none;min-width:0;color:#f1f1f1;font-size:14px}
+.creator{font-size:14px;margin-bottom:5px}.caption .note{color:#aaa;font-size:12px}.stats{font-size:12px;color:#aaa;margin-top:5px}
+.actions{display:flex;flex-wrap:wrap;gap:5px;max-width:100%;margin-top:9px}
+.actions button{min-width:0;border:0;border-radius:18px;background:#272727;color:#eee;padding:7px 9px;font-size:12px}
+.actions button small{display:inline;font-size:11px;color:#ddd;margin:0 0 0 3px}
+.actions button:disabled{opacity:.45}
+.side{position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;background:#181818;border:1px solid #303030;border-radius:16px;padding:18px;box-shadow:none}
+.side h2{font-size:18px}.side p{color:#aaa;font-size:13px}
+input,textarea{background:#121212;border:1px solid #3f3f3f;color:#f1f1f1;border-radius:9px}
+.side select{background:#121212!important;border:1px solid #3f3f3f!important;color:#f1f1f1}
+button{background:#f1f1f1;color:#0f0f0f;border-radius:20px}
+.side button{background:#f1f1f1;color:#111;padding:10px 16px}
+.side .ghost{background:#272727;color:#eee;border:0}
+.empty{grid-column:1/-1;background:#181818;color:#aaa;border:1px solid #303030;border-radius:16px;padding:55px 20px}
+.progress{background:#303030}.progress>div{background:#ff0033}
+@media(max-width:1150px){.layout{grid-template-columns:150px minmax(0,1fr);}.side{grid-column:2;position:relative;top:auto;max-height:none}.feed{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}}
+@media(max-width:720px){header{height:auto;min-height:60px;padding:12px;align-items:flex-start;flex-direction:column;gap:8px}header nav{gap:5px}.layout{display:block;padding:14px}.left-nav{position:static;display:flex;overflow-x:auto;padding:0 0 14px;gap:5px}.left-nav a,.left-nav button{white-space:nowrap;padding:9px 12px}.left-nav .nav-divider,.left-nav .nav-title{display:none}.feed{grid-template-columns:1fr;gap:26px}.side{position:static;margin-top:24px}.reel video{aspect-ratio:16/9}}
+
 </style>
 </head>
 <body>
-<header><div class="brand">ChatSpace <span style="color:white">Reels</span></div><nav><button type="button" class="ghost" id="forYouTab">For You</button> <button type="button" class="ghost" id="exploreTab">Explore</button> <button type="button" class="ghost" id="followingTab">Following</button> <button type="button" class="ghost" id="savedTab">Saved</button> <a href="/creator-studio">Creator Studio</a> <a href="/chat">← Back to Chat</a></nav></header>
+<header><div class="brand">▶ ChatSpace</div><input id="reelSearch" type="search" placeholder="Search videos, creators, categories" style="width:min(42vw,520px);border-radius:24px;padding:11px 18px"><nav><button type="button" class="ghost" id="forYouTab">For You</button> <button type="button" class="ghost" id="exploreTab">Explore</button> <button type="button" class="ghost" id="followingTab">Following</button> <button type="button" class="ghost" id="savedTab">Saved</button> <a href="/creator-studio">Creator Studio</a> <a href="/chat">← Back to Chat</a></nav></header>
 <div class="layout">
+<aside class="left-nav"><a class="active" href="/reels"><span class="nav-icon">⌂</span> Home</a><button type="button" id="navExplore"><span class="nav-icon">⌕</span> Explore</button><button type="button" id="navFollowing"><span class="nav-icon">♧</span> Following</button><button type="button" id="navSaved"><span class="nav-icon">▣</span> Saved</button><div class="nav-divider"></div><div class="nav-title">YOU</div><a href="/creator-studio"><span class="nav-icon">▤</span> Your Studio</a><a href="/chat"><span class="nav-icon">←</span> Back to Chat</a></aside>
 <section class="feed" id="feed"><div class="empty">Loading Reels…</div></section>
 <aside class="side">
 <h2>✨ Create a Reel</h2>
@@ -75,11 +114,11 @@ let reels=[];let activeFeed="for-you";
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options,headers:options.body instanceof FormData?{}:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d;}
 function render(){
- if(!reels.length){const message=activeFeed==="following"?"Follow creators to see their Reels here.":activeFeed==="saved"?"Save Reels to find them here later.":"Publish the first video to start the feed.";feed.innerHTML='<div class="empty"><h2>No Reels yet 🎬</h2>'+message+'</div>';return;}
- feed.innerHTML=reels.map(r=>'<article class="reel" data-id="'+r.id+'"><video src="'+esc(r.videoUrl)+'" controls playsinline loop preload="metadata"></video><div class="overlay"><div class="caption"><div class="creator">@'+esc(r.creator)+'</div><div class="note">' + esc(r.category || "Other") + '</div><div>'+esc(r.caption)+'</div><div class="stats">'+r.views+' views · '+(r.hideLikeCount?"likes hidden":r.likes+' likes')+' · '+r.dislikes+' dislikes · '+(r.commentsEnabled?r.comments+' comments':"comments off")+'</div>'+(r.promotionalViews?'<div class="promo">＋ '+Number(r.promotionalViews).toLocaleString()+' promotional views (separate)</div>':'')+'</div><div class="actions"><button data-action="creator-profile" data-id="'+r.id+'">ⓘ<small>Profile</small></button><button data-action="follow" data-id="'+r.id+'">'+(r.following?'Following':'Follow')+'<small>Creator</small></button><button data-action="like" data-id="'+r.id+'">'+(r.liked?'♥':'♡')+'<small>'+(r.hideLikeCount?"Like":r.likes)+'</small></button><button data-action="dislike" data-id="'+r.id+'">'+(r.disliked?'👎':'♧')+'<small>'+r.dislikes+'</small></button><button data-action="save" data-id="'+r.id+'">'+(r.saved?'★':'☆')+'<small>Save</small></button><button data-action="comment" data-id="'+r.id+'" '+(r.commentsEnabled?'':'disabled')+'>💬<small>'+(r.commentsEnabled?'Comment':'Comments off')+'</small></button><button data-action="share" data-id="'+r.id+'">↗<small>Share</small></button><button data-action="copyright" data-id="'+r.id+'">©<small>Copyright</small></button><button data-action="not-interested" data-id="'+r.id+'">−<small>Not for me</small></button><button data-action="report" data-id="'+r.id+'">⚑<small>Report</small></button></div></div></article>').join("");
- const videos=[...feed.querySelectorAll("video")];
- const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{const v=entry.target;if(entry.isIntersecting&&entry.intersectionRatio>.7){videos.forEach(other=>{if(other!==v)other.pause();});v.play().catch(()=>{});if(!v.dataset.viewed){v.dataset.viewed="1";api("/api/reels/"+v.closest(".reel").dataset.id+"/view",{method:"POST",body:"{}"}).catch(()=>{});}}else v.pause();}),{root:feed,threshold:[.2,.7]});
- videos.forEach(v=>observer.observe(v));
+ if(!reels.length){const message=activeFeed==="following"?"Follow creators to see their videos here.":activeFeed==="saved"?"Save videos to find them here later.":"Publish the first video to start watching.";feed.innerHTML='<div class="empty"><h2>No videos yet</h2>'+message+'</div>';return;}
+ const q=(document.getElementById("reelSearch")?.value||"").trim().toLowerCase();
+ const shown=reels.filter(r=>!q||String(r.caption||"").toLowerCase().includes(q)||String(r.creator||"").toLowerCase().includes(q)||String(r.category||"").toLowerCase().includes(q));
+ if(!shown.length){feed.innerHTML='<div class="empty"><h2>No results found</h2>Try another search.</div>';return;}
+ feed.innerHTML=shown.map(r=>'<article class="reel" data-id="'+r.id+'"><video src="'+esc(r.videoUrl)+'" controls playsinline preload="metadata"></video><div class="overlay"><div class="caption"><div class="creator">@'+esc(r.creator)+'</div><div>'+esc(r.caption)+'</div><div class="stats">'+r.views+' views · '+(r.hideLikeCount?"likes hidden":r.likes+' likes')+' · '+(r.commentsEnabled?r.comments+' comments':"comments off")+'</div>'+(r.promotionalViews?'<div class="promo">＋ '+Number(r.promotionalViews).toLocaleString()+' promotional views (separate)</div>':'')+'</div></div><div class="actions"><button data-action="like" data-id="'+r.id+'">'+(r.liked?'♥':'♡')+' <small>'+(r.hideLikeCount?"Like":r.likes)+'</small></button><button data-action="dislike" data-id="'+r.id+'">'+(r.disliked?'👎':'♧')+' <small>'+r.dislikes+'</small></button><button data-action="comment" data-id="'+r.id+'" '+(r.commentsEnabled?'':'disabled')+'>💬 <small>Comment</small></button><button data-action="save" data-id="'+r.id+'">'+(r.saved?'★':'☆')+' <small>Save</small></button><button data-action="share" data-id="'+r.id+''>↗ <small>Share</small></button><button data-action="follow" data-id="'+r.id+'">'+(r.following?'Following':'Follow')+'</button><button data-action="not-interested" data-id="'+r.id+''>Not interested</button><button data-action="report" data-id="'+r.id+''>Report</button><button data-action="copyright" data-id="'+r.id+''>©</button></div></article>').join("");
 }
 async function load(){try{const me=await api("/api/auth/me");if((me.user?.username||"").toLowerCase()==="owner-deepanshu"){document.getElementById("ownerTools").hidden=false;document.getElementById("loadClaims").click();document.getElementById("loadReports").click();}const d=await api("/api/reels?feed="+activeFeed);reels=d.reels||[];render();}catch(e){feed.innerHTML='<div class="empty"><p>'+esc(e.message)+'</p><button type="button" id="retryFeed">Try again</button></div>';document.getElementById("retryFeed")?.addEventListener("click",load);}}
 document.getElementById("publishForm").addEventListener("submit",async e=>{
@@ -134,6 +173,8 @@ document.getElementById("forYouTab").addEventListener("click",()=>{activeFeed="f
 document.getElementById("exploreTab").addEventListener("click",()=>{activeFeed="explore";load();});
 document.getElementById("followingTab").addEventListener("click",()=>{activeFeed="following";load();});
 document.getElementById("savedTab").addEventListener("click",()=>{activeFeed="saved";load();});
+document.getElementById("reelSearch").addEventListener("input",render);
+document.getElementById("navExplore").addEventListener("click",()=>{activeFeed="explore";load();});document.getElementById("navFollowing").addEventListener("click",()=>{activeFeed="following";load();});document.getElementById("navSaved").addEventListener("click",()=>{activeFeed="saved";load();});
 load();
 </script>
 </body></html>
