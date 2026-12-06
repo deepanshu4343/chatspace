@@ -91,15 +91,6 @@ WHERE recovery_email IS NOT NULL;
 // SESSION
 // --------------------------------------------------
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS chat_sessions (
-    sid TEXT PRIMARY KEY,
-    sess TEXT NOT NULL,
-    expires INTEGER NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS chat_sessions_expires_idx ON chat_sessions(expires);
-`);
-
 class SQLiteSessionStore extends session.Store {
   get(sid, callback) {
     try {
@@ -145,10 +136,45 @@ class SQLiteSessionStore extends session.Store {
   }
 }
 
+let sessionStore;
+
+if (process.env.DATABASE_URL) {
+  const { Pool } = require("pg");
+  const PgSession = require("connect-pg-simple")(session);
+  const pgPool = new Pool({
+    connectionString: process.env.DATABASE_URL
+  });
+
+  pgPool.on("error", (error) => {
+    console.error("PostgreSQL session pool error:", error.message);
+  });
+
+  sessionStore = new PgSession({
+    pool: pgPool,
+    tableName: "chat_sessions",
+    createTableIfMissing: true,
+    pruneSessionInterval: 15
+  });
+
+  console.log("Login sessions are using PostgreSQL.");
+} else {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS chat_sessions (
+      sid TEXT PRIMARY KEY,
+      sess TEXT NOT NULL,
+      expires INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS chat_sessions_expires_idx ON chat_sessions(expires);
+  `);
+
+  sessionStore = new SQLiteSessionStore();
+  console.warn("DATABASE_URL is missing; login sessions are using local SQLite storage.");
+}
+
 const sessionMiddleware = session({
   name: "chat.sid",
   secret: process.env.SESSION_SECRET,
-  store: new SQLiteSessionStore(),
+  store: sessionStore,
   resave: false,
   saveUninitialized: false,
   cookie: {
