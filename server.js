@@ -18,12 +18,15 @@ if (!process.env.SESSION_SECRET) {
   throw new Error("SESSION_SECRET is missing from Environment Variables");
 }
 
+const reelsRouter = require("./reels");
+
 const app = express();
 app.set("trust proxy", 1);
 
 app.use(express.json({ limit: "10kb" }));
 app.use(sessionMiddleware);
 app.use("/api/auth", authRouter);
+app.use(reelsRouter);
 app.use("/public", express.static(path.join(__dirname, "public")));
 
 app.get("/", (req, res) => {
