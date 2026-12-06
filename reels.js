@@ -93,8 +93,31 @@ router.get("/api/creator-studio/overview", requireAuth, (req, res) => {
   const summary = db.prepare("SELECT COUNT(*) AS reels, COALESCE(SUM((SELECT COUNT(*) FROM reel_views v WHERE v.reel_id = r.id)),0) AS views, COALESCE(SUM((SELECT COUNT(*) FROM reel_likes l WHERE l.reel_id = r.id)),0) AS likes, COALESCE(SUM((SELECT COUNT(*) FROM reel_dislikes d WHERE d.reel_id = r.id)),0) AS dislikes, COALESCE(SUM((SELECT COUNT(*) FROM reel_comments c WHERE c.reel_id = r.id)),0) AS comments FROM reels r WHERE r.user_id = ? AND r.status = 'published'").get(userId);
   const followers = db.prepare("SELECT COUNT(*) AS n FROM creator_follows WHERE creator_id = ?").get(userId).n;
   const videos = db.prepare("SELECT r.id, r.caption, r.category, r.created_at, (SELECT COUNT(*) FROM reel_views v WHERE v.reel_id = r.id) AS views, (SELECT COUNT(*) FROM reel_likes l WHERE l.reel_id = r.id) AS likes, (SELECT COUNT(*) FROM reel_dislikes d WHERE d.reel_id = r.id) AS dislikes, (SELECT COUNT(*) FROM reel_comments c WHERE c.reel_id = r.id) AS comments FROM reels r WHERE r.user_id = ? AND r.status = 'published' ORDER BY r.created_at DESC LIMIT 100").all(userId);
-  res.json({ summary: { ...summary, followers }, videos });
+  const since = Date.now() - 6 * 86400000;
+  const dailyViews = db.prepare("SELECT date(viewed_at / 1000, 'unixepoch') AS day, COUNT(*) AS views FROM reel_views v JOIN reels r ON r.id = v.reel_id WHERE r.user_id = ? AND v.viewed_at >= ? GROUP BY day ORDER BY day").all(userId, since);
+  const recentComments = db.prepare("SELECT c.id, c.text, c.created_at, c.reel_id, r.caption, u.username FROM reel_comments c JOIN reels r ON r.id = c.reel_id JOIN users u ON u.id = c.user_id WHERE r.user_id = ? ORDER BY c.created_at DESC LIMIT 100").all(userId);
+  const categories = db.prepare("SELECT COALESCE(r.category,'Other') AS category, COUNT(*) AS reels, COALESCE(SUM((SELECT COUNT(*) FROM reel_views v WHERE v.reel_id = r.id)),0) AS views FROM reels r WHERE r.user_id = ? AND r.status = 'published' GROUP BY r.category ORDER BY views DESC").all(userId);
+  res.json({ summary: { ...summary, followers }, videos, dailyViews, recentComments, categories });
 });
+
+router.delete("/api/creator-studio/comments/:id", requireAuth, (req, res) => {
+  const commentId = Number(req.params.id);
+  if (!Number.isSafeInteger(commentId) || commentId < 1) return res.status(400).json({ error: "Invalid comment." });
+  const comment = db.prepare("SELECT c.id, r.user_id AS creator_id FROM reel_comments c JOIN reels r ON r.id = c.reel_id WHERE c.id = ?").get(commentId);
+  if (!comment || comment.creator_id !== req.session.user.id) return res.status(404).json({ error: "Comment not found on your content." });
+  db.prepare("DELETE FROM reel_comments WHERE id = ?").run(commentId);
+  res.json({ message: "Comment deleted." });
+});
+
+router.delete("/api/creator-studio/reels/:id", requireAuth, (req, res) => {
+  const reelId = Number(req.params.id);
+  if (!Number.isSafeInteger(reelId) || reelId < 1) return res.status(400).json({ error: "Invalid Reel." });
+  const reel = db.prepare("SELECT id FROM reels WHERE id = ? AND user_id = ? AND status = 'published'").get(reelId, req.session.user.id);
+  if (!reel) return res.status(404).json({ error: "Reel not found on your channel." });
+  db.prepare("UPDATE reels SET status = 'deleted_by_creator' WHERE id = ? AND user_id = ?").run(reelId, req.session.user.id);
+  res.json({ message: "Reel removed from your public channel." });
+});
+
 router.get("/api/reels", requireAuth, (req, res) => {
   const mode = ["explore", "following", "saved"].includes(req.query.feed) ? req.query.feed : "for-you";
   let rows;
