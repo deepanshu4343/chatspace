@@ -54,6 +54,7 @@ db.exec("CREATE TABLE IF NOT EXISTS reels (id INTEGER PRIMARY KEY AUTOINCREMENT,
 try { db.exec("ALTER TABLE reels ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
 db.exec("CREATE TABLE IF NOT EXISTS reel_interest_events (user_id INTEGER NOT NULL, reel_id INTEGER NOT NULL, category TEXT NOT NULL, event TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(user_id, reel_id, event)); CREATE INDEX IF NOT EXISTS reel_interest_user_idx ON reel_interest_events(user_id, category);");
 const REEL_CATEGORIES = ["Comedy", "Gaming", "Sports", "Music", "Education", "Pets", "Food", "Lifestyle", "Other"];
+db.exec("CREATE TABLE IF NOT EXISTS creator_follows (follower_id INTEGER NOT NULL, creator_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (follower_id, creator_id), CHECK (follower_id <> creator_id)); CREATE INDEX IF NOT EXISTS creator_follows_creator_idx ON creator_follows(creator_id, follower_id);");
 function safeCategory(value) { return REEL_CATEGORIES.includes(value) ? value : "Other"; }
 
 function publicReel(row, viewerId) {
@@ -74,6 +75,7 @@ function publicReel(row, viewerId) {
     promotionalViews: promo ? promo.extra_views : 0,
     liked: Boolean(db.prepare("SELECT 1 FROM reel_likes WHERE reel_id = ? AND user_id = ?").get(row.id, viewerId)),
     saved: Boolean(db.prepare("SELECT 1 FROM reel_saves WHERE reel_id = ? AND user_id = ?").get(row.id, viewerId)),
+    following: Boolean(db.prepare("SELECT 1 FROM creator_follows WHERE follower_id = ? AND creator_id = ?").get(viewerId, row.user_id)),
     isOwner: row.username.toLowerCase() === String(process.env.OWNER_USERNAME || "Owner-Deepanshu").toLowerCase()
   };
 }
@@ -83,9 +85,11 @@ function findReel(id) {
 }
 
 router.get("/api/reels", requireAuth, (req, res) => {
-  const mode = req.query.feed === "explore" ? "explore" : "for-you";
+  const mode = ["explore", "following"].includes(req.query.feed) ? req.query.feed : "for-you";
   let rows;
-  if (mode === "explore") {
+  if (mode === "following") {
+    rows = db.prepare("SELECT r.*, u.username FROM reels r JOIN users u ON u.id = r.user_id JOIN creator_follows f ON f.creator_id = r.user_id AND f.follower_id = ? WHERE r.status = 'published' ORDER BY r.created_at DESC LIMIT 100").all(req.session.user.id);
+  } else if (mode === "explore") {
     rows = db.prepare("SELECT r.*, u.username FROM reels r JOIN users u ON u.id = r.user_id WHERE r.status = 'published' ORDER BY r.created_at DESC LIMIT 100").all();
   } else {
     rows = db.prepare("SELECT r.*, u.username, COALESCE((SELECT SUM(CASE e.event WHEN 'view' THEN 1 WHEN 'like' THEN 4 WHEN 'save' THEN 5 WHEN 'not_interested' THEN -8 ELSE 0 END) FROM reel_interest_events e WHERE e.user_id = ? AND e.category = r.category), 0) AS interest_score FROM reels r JOIN users u ON u.id = r.user_id WHERE r.status = 'published' ORDER BY interest_score DESC, r.created_at DESC LIMIT 100").all(req.session.user.id);
@@ -105,6 +109,34 @@ router.post("/api/reels", requireAuth, (req, res) => {
   }
   const result = db.prepare("INSERT INTO reels (user_id, video_url, caption, created_at, status, category) VALUES (?, ?, ?, ?, 'published', ?)").run(req.session.user.id, videoUrl, caption, Date.now(), category);
   res.status(201).json({ message: "Reel published!", id: result.lastInsertRowid });
+});
+
+router.get("/api/reels/following", requireAuth, (req, res) => {
+  const creators = db.prepare("SELECT u.id, u.username, COUNT(r.id) AS reel_count FROM creator_follows f JOIN users u ON u.id = f.creator_id LEFT JOIN reels r ON r.user_id = u.id AND r.status = 'published' WHERE f.follower_id = ? GROUP BY u.id, u.username ORDER BY u.username COLLATE NOCASE").all(req.session.user.id);
+  res.json({ creators });
+});
+
+router.post("/api/creators/:id/follow", requireAuth, (req, res) => {
+  const creatorId = Number(req.params.id);
+  if (!Number.isSafeInteger(creatorId) || creatorId < 1) return res.status(400).json({ error: "Invalid creator." });
+  if (creatorId === req.session.user.id) return res.status(400).json({ error: "You cannot follow your own account." });
+  const creator = db.prepare("SELECT id, username FROM users WHERE id = ?").get(creatorId);
+  if (!creator) return res.status(404).json({ error: "Creator not found." });
+  const existing = db.prepare("SELECT 1 FROM creator_follows WHERE follower_id = ? AND creator_id = ?").get(req.session.user.id, creatorId);
+  if (existing) db.prepare("DELETE FROM creator_follows WHERE follower_id = ? AND creator_id = ?").run(req.session.user.id, creatorId);
+  else db.prepare("INSERT INTO creator_follows (follower_id, creator_id, created_at) VALUES (?, ?, ?)").run(req.session.user.id, creatorId, Date.now());
+  const followers = db.prepare("SELECT COUNT(*) AS n FROM creator_follows WHERE creator_id = ?").get(creatorId).n;
+  res.json({ following: !existing, followers, username: creator.username });
+});
+
+router.get("/api/creators/:id", requireAuth, (req, res) => {
+  const creatorId = Number(req.params.id);
+  const creator = db.prepare("SELECT id, username FROM users WHERE id = ?").get(creatorId);
+  if (!creator) return res.status(404).json({ error: "Creator not found." });
+  const followers = db.prepare("SELECT COUNT(*) AS n FROM creator_follows WHERE creator_id = ?").get(creatorId).n;
+  const reelCount = db.prepare("SELECT COUNT(*) AS n FROM reels WHERE user_id = ? AND status = 'published'").get(creatorId).n;
+  const following = Boolean(db.prepare("SELECT 1 FROM creator_follows WHERE follower_id = ? AND creator_id = ?").get(req.session.user.id, creatorId));
+  res.json({ creator, followers, reelCount, following, isMe: creatorId === req.session.user.id });
 });
 
 router.post("/api/reels/:id/like", requireAuth, (req, res) => {
