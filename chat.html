@@ -343,6 +343,23 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
  .reels-corner{right:15px;bottom:15px;padding:12px 16px;font-size:14px}
 }
 
+
+/* CAMERA FILTER STUDIO */
+.camera-studio{display:none;position:fixed;inset:0;z-index:40;background:#03070beF;padding:16px;align-items:center;justify-content:center}
+.camera-card{width:min(100%,720px);max-height:94vh;overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:22px;padding:16px;box-shadow:0 20px 70px #0009}
+.camera-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.camera-top h2{margin:0;font-size:20px}
+.camera-preview{position:relative;width:100%;aspect-ratio:4/3;background:#05090e;border-radius:16px;overflow:hidden;display:grid;place-items:center}
+.camera-preview video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.camera-sticker{position:absolute;left:50%;top:12%;transform:translateX(-50%);font-size:clamp(38px,8vw,70px);filter:drop-shadow(0 4px 5px #0008);pointer-events:none}
+.camera-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.camera-controls button,.camera-filters button{border:1px solid var(--border);background:var(--input);color:var(--text);border-radius:999px;padding:9px 13px}
+.camera-controls button.primary{background:var(--accent);color:#05251f;border:0}
+.camera-filters{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
+.camera-filters button.active{border-color:var(--accent);box-shadow:0 0 0 2px #25d5b244}
+.camera-note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 2px 0}
+@media(max-width:650px){.camera-studio{padding:8px}.camera-card{padding:12px}.camera-preview{aspect-ratio:3/4}}
+
 </style>
 </head>
 
@@ -499,6 +516,35 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
       </div>
     </div>
   </div>
+</div>
+
+
+<div class="camera-studio" id="cameraStudio" role="dialog" aria-modal="true" aria-label="Camera filter studio">
+  <section class="camera-card">
+    <div class="camera-top"><h2>✨ ChatSpace Camera Studio</h2><button class="icon-btn" id="closeCamera" type="button">✕</button></div>
+    <div class="camera-preview">
+      <video id="cameraVideo" autoplay playsinline muted></video>
+      <div class="camera-sticker" id="cameraSticker"></div>
+    </div>
+    <div class="camera-filters" id="cameraFilters">
+      <button type="button" data-filter="none" class="active">Original</button>
+      <button type="button" data-filter="warm">Warm</button>
+      <button type="button" data-filter="cool">Cool</button>
+      <button type="button" data-filter="mono">B&W</button>
+      <button type="button" data-filter="vintage">Vintage</button>
+      <button type="button" data-filter="dream">Dream</button>
+      <button type="button" data-filter="pop">Pop</button>
+      <button type="button" data-filter="invert">Invert</button>
+    </div>
+    <div class="camera-controls">
+      <button type="button" id="cameraStickerButton">😎 Add sticker</button>
+      <button type="button" id="cameraFlip">↔ Flip</button>
+      <button type="button" class="primary" id="cameraCapture">◎ Capture photo</button>
+      <button type="button" id="cameraSwitch">Switch camera</button>
+    </div>
+    <p class="camera-note">Camera access is requested only when you open this studio. Photos are captured in your browser and downloaded to your device; they are not uploaded or shared automatically.</p>
+    <canvas id="cameraCanvas" hidden></canvas>
+  </section>
 </div>
 
 <a class="reels-corner" id="reelsCorner" href="/reels" aria-label="Open Reels Corner"><span class="reels-icon">▶</span><span>Reels</span></a>
@@ -1523,6 +1569,71 @@ $("previewToggle").addEventListener("change", () => {
   );
   showToast("Privacy setting saved.");
 });
+
+
+/* CHATSPACE CAMERA FILTER STUDIO */
+(() => {
+  const openButton = document.createElement("button");
+  openButton.type = "button";
+  openButton.className = "icon-btn";
+  openButton.id = "openCameraStudio";
+  openButton.title = "Camera filters";
+  openButton.textContent = "✨";
+  const actions = document.querySelector(".header-actions");
+  if (actions) actions.insertBefore(openButton, actions.firstChild);
+  const modal = $("cameraStudio"), video = $("cameraVideo"), canvas = $("cameraCanvas");
+  const filterMap = {
+    none:"none", warm:"sepia(.25) saturate(1.35) contrast(1.05)",
+    cool:"saturate(1.15) hue-rotate(12deg) brightness(1.04)",
+    mono:"grayscale(1) contrast(1.15)",
+    vintage:"sepia(.55) contrast(1.12) saturate(.8)",
+    dream:"brightness(1.12) saturate(1.25) blur(.35px)",
+    pop:"saturate(1.8) contrast(1.12)",
+    invert:"invert(1) hue-rotate(180deg)"
+  };
+  const stickers=["😎","🥰","😂","🐱","👑","✨","❤️","🦋","🤠","👽","🌈","🔥"];
+  let stream=null, activeFilter="none", stickerIndex=-1, facing="user", mirrored=true;
+  function applyFilter(){
+    video.style.filter=filterMap[activeFilter]||"none";
+    document.querySelectorAll("#cameraFilters button").forEach(b=>b.classList.toggle("active",b.dataset.filter===activeFilter));
+  }
+  async function stopCamera(){
+    if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
+    video.srcObject=null;
+  }
+  async function startCamera(){
+    await stopCamera();
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is not supported in this browser.");
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:960}},audio:false});
+    video.srcObject=stream;
+    await video.play();
+    video.style.transform=mirrored?"scaleX(-1)":"none";
+  }
+  openButton.addEventListener("click",async()=>{
+    modal.style.display="flex";
+    try{await startCamera();}
+    catch(error){showToast(error.name==="NotAllowedError"?"Please allow camera permission to use filters.":(error.message||"Could not open camera."));}
+  });
+  $("closeCamera").addEventListener("click",async()=>{modal.style.display="none";await stopCamera();});
+  modal.addEventListener("click",async e=>{if(e.target===modal){modal.style.display="none";await stopCamera();}});
+  $("cameraFilters").addEventListener("click",e=>{const b=e.target.closest("button[data-filter]");if(!b)return;activeFilter=b.dataset.filter;applyFilter();});
+  $("cameraStickerButton").addEventListener("click",()=>{stickerIndex=(stickerIndex+1)%stickers.length;$("cameraSticker").textContent=stickers[stickerIndex];});
+  $("cameraFlip").addEventListener("click",()=>{mirrored=!mirrored;video.style.transform=mirrored?"scaleX(-1)":"none";});
+  $("cameraSwitch").addEventListener("click",async()=>{facing=facing==="user"?"environment":"user";mirrored=facing==="user";try{await startCamera();}catch(error){showToast(error.message||"Could not switch camera.");}});
+  $("cameraCapture").addEventListener("click",()=>{
+    if(!video.videoWidth||!video.videoHeight)return showToast("Wait for the camera preview to load.");
+    const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext("2d");
+    ctx.save();if(mirrored){ctx.translate(w,0);ctx.scale(-1,1);}
+    ctx.filter=filterMap[activeFilter]||"none";ctx.drawImage(video,0,0,w,h);ctx.restore();
+    const sticker=$("cameraSticker").textContent;
+    if(sticker){ctx.font=Math.max(48,Math.round(w*.12))+"px system-ui";ctx.textAlign="center";ctx.shadowColor="#0008";ctx.shadowBlur=8;ctx.fillText(sticker,w/2,h*.2);}
+    const link=document.createElement("a");link.download="chatspace-photo-"+Date.now()+".png";link.href=canvas.toDataURL("image/png");link.click();
+    showToast("Photo captured and downloaded!");
+  });
+  document.addEventListener("keydown",async e=>{if(e.key==="Escape"&&modal.style.display==="flex"){modal.style.display="none";await stopCamera();}});
+  applyFilter();
+})();
 
 start();
 </script>
