@@ -52,13 +52,17 @@ db.exec("CREATE TABLE IF NOT EXISTS reels (id INTEGER PRIMARY KEY AUTOINCREMENT,
 
 
 try { db.exec("ALTER TABLE reels ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
+try { db.exec("ALTER TABLE reels ADD COLUMN comments_enabled INTEGER NOT NULL DEFAULT 1"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
+try { db.exec("ALTER TABLE reels ADD COLUMN hide_like_count INTEGER NOT NULL DEFAULT 0"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
+
 db.exec("CREATE TABLE IF NOT EXISTS reel_interest_events (user_id INTEGER NOT NULL, reel_id INTEGER NOT NULL, category TEXT NOT NULL, event TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(user_id, reel_id, event)); CREATE INDEX IF NOT EXISTS reel_interest_user_idx ON reel_interest_events(user_id, category);");
 const REEL_CATEGORIES = ["Comedy", "Gaming", "Sports", "Music", "Education", "Pets", "Food", "Lifestyle", "Other"];
 db.exec("CREATE TABLE IF NOT EXISTS creator_follows (follower_id INTEGER NOT NULL, creator_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (follower_id, creator_id), CHECK (follower_id <> creator_id)); CREATE INDEX IF NOT EXISTS creator_follows_creator_idx ON creator_follows(creator_id, follower_id);");
 function safeCategory(value) { return REEL_CATEGORIES.includes(value) ? value : "Other"; }
 
 function publicReel(row, viewerId) {
-  const likes = db.prepare("SELECT COUNT(*) AS n FROM reel_likes WHERE reel_id = ?").get(row.id).n;
+  const totalLikes = db.prepare("SELECT COUNT(*) AS n FROM reel_likes WHERE reel_id = ?").get(row.id).n;
+  const likes = row.hide_like_count ? null : totalLikes;
   const comments = db.prepare("SELECT COUNT(*) AS n FROM reel_comments WHERE reel_id = ?").get(row.id).n;
   const dislikes = db.prepare("SELECT COUNT(*) AS n FROM reel_dislikes WHERE reel_id = ?").get(row.id).n;
   const views = db.prepare("SELECT COUNT(*) AS n FROM reel_views WHERE reel_id = ?").get(row.id).n;
@@ -72,6 +76,8 @@ function publicReel(row, viewerId) {
     creator: row.username,
     createdAt: row.created_at,
     likes,
+    hideLikeCount: Boolean(row.hide_like_count),
+    commentsEnabled: row.comments_enabled !== 0,
     dislikes,
     comments,
     views,
@@ -92,12 +98,23 @@ router.get("/api/creator-studio/overview", requireAuth, (req, res) => {
   const userId = req.session.user.id;
   const summary = db.prepare("SELECT COUNT(*) AS reels, COALESCE(SUM((SELECT COUNT(*) FROM reel_views v WHERE v.reel_id = r.id)),0) AS views, COALESCE(SUM((SELECT COUNT(*) FROM reel_likes l WHERE l.reel_id = r.id)),0) AS likes, COALESCE(SUM((SELECT COUNT(*) FROM reel_dislikes d WHERE d.reel_id = r.id)),0) AS dislikes, COALESCE(SUM((SELECT COUNT(*) FROM reel_comments c WHERE c.reel_id = r.id)),0) AS comments FROM reels r WHERE r.user_id = ? AND r.status = 'published'").get(userId);
   const followers = db.prepare("SELECT COUNT(*) AS n FROM creator_follows WHERE creator_id = ?").get(userId).n;
-  const videos = db.prepare("SELECT r.id, r.caption, r.category, r.created_at, (SELECT COUNT(*) FROM reel_views v WHERE v.reel_id = r.id) AS views, (SELECT COUNT(*) FROM reel_likes l WHERE l.reel_id = r.id) AS likes, (SELECT COUNT(*) FROM reel_dislikes d WHERE d.reel_id = r.id) AS dislikes, (SELECT COUNT(*) FROM reel_comments c WHERE c.reel_id = r.id) AS comments FROM reels r WHERE r.user_id = ? AND r.status = 'published' ORDER BY r.created_at DESC LIMIT 100").all(userId);
+  const videos = db.prepare("SELECT r.id, r.caption, r.category, r.created_at, r.comments_enabled, r.hide_like_count, (SELECT COUNT(*) FROM reel_views v WHERE v.reel_id = r.id) AS views, (SELECT COUNT(*) FROM reel_likes l WHERE l.reel_id = r.id) AS likes, (SELECT COUNT(*) FROM reel_dislikes d WHERE d.reel_id = r.id) AS dislikes, (SELECT COUNT(*) FROM reel_comments c WHERE c.reel_id = r.id) AS comments FROM reels r WHERE r.user_id = ? AND r.status = 'published' ORDER BY r.created_at DESC LIMIT 100").all(userId);
   const since = Date.now() - 6 * 86400000;
   const dailyViews = db.prepare("SELECT date(viewed_at / 1000, 'unixepoch') AS day, COUNT(*) AS views FROM reel_views v JOIN reels r ON r.id = v.reel_id WHERE r.user_id = ? AND v.viewed_at >= ? GROUP BY day ORDER BY day").all(userId, since);
   const recentComments = db.prepare("SELECT c.id, c.text, c.created_at, c.reel_id, r.caption, u.username FROM reel_comments c JOIN reels r ON r.id = c.reel_id JOIN users u ON u.id = c.user_id WHERE r.user_id = ? ORDER BY c.created_at DESC LIMIT 100").all(userId);
   const categories = db.prepare("SELECT COALESCE(r.category,'Other') AS category, COUNT(*) AS reels, COALESCE(SUM((SELECT COUNT(*) FROM reel_views v WHERE v.reel_id = r.id)),0) AS views FROM reels r WHERE r.user_id = ? AND r.status = 'published' GROUP BY r.category ORDER BY views DESC").all(userId);
   res.json({ summary: { ...summary, followers }, videos, dailyViews, recentComments, categories });
+});
+
+router.post("/api/creator-studio/reels/:id/settings", requireAuth, (req, res) => {
+  const reelId = Number(req.params.id);
+  if (!Number.isSafeInteger(reelId) || reelId < 1) return res.status(400).json({ error: "Invalid Reel." });
+  const reel = db.prepare("SELECT id FROM reels WHERE id = ? AND user_id = ? AND status = 'published'").get(reelId, req.session.user.id);
+  if (!reel) return res.status(404).json({ error: "Reel not found on your channel." });
+  const commentsEnabled = req.body.commentsEnabled === true;
+  const hideLikeCount = req.body.hideLikeCount === true;
+  db.prepare("UPDATE reels SET comments_enabled = ?, hide_like_count = ? WHERE id = ? AND user_id = ?").run(commentsEnabled ? 1 : 0, hideLikeCount ? 1 : 0, reelId, req.session.user.id);
+  res.json({ message: "Reel settings saved.", commentsEnabled, hideLikeCount });
 });
 
 router.delete("/api/creator-studio/comments/:id", requireAuth, (req, res) => {
@@ -227,6 +244,7 @@ router.post("/api/reels/:id/not-interested", requireAuth, (req, res) => {
 router.get("/api/reels/:id/comments", requireAuth, (req, res) => {
   const reel = findReel(Number(req.params.id));
   if (!reel) return res.status(404).json({ error: "Reel not found." });
+  if (reel.comments_enabled === 0) return res.json({ comments: [], disabled: true });
   const comments = db.prepare("SELECT c.id, c.text, c.created_at, u.username FROM reel_comments c JOIN users u ON u.id = c.user_id WHERE c.reel_id = ? ORDER BY c.id DESC LIMIT 100").all(reel.id);
   res.json({ comments });
 });
@@ -235,6 +253,7 @@ router.post("/api/reels/:id/comments", requireAuth, (req, res) => {
   const reel = findReel(Number(req.params.id));
   const text = typeof req.body.text === "string" ? req.body.text.trim().slice(0, 500) : "";
   if (!reel) return res.status(404).json({ error: "Reel not found." });
+  if (reel.comments_enabled === 0) return res.status(403).json({ error: "Comments are turned off for this Reel." });
   if (!text) return res.status(400).json({ error: "Write a comment first." });
   const result = db.prepare("INSERT INTO reel_comments (reel_id, user_id, text, created_at) VALUES (?, ?, ?, ?)").run(reel.id, req.session.user.id, text, Date.now());
   res.status(201).json({ id: result.lastInsertRowid, message: "Comment added." });
