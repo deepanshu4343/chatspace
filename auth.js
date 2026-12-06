@@ -80,9 +80,64 @@ WHERE recovery_email IS NOT NULL;
 // SESSION
 // --------------------------------------------------
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS chat_sessions (
+    sid TEXT PRIMARY KEY,
+    sess TEXT NOT NULL,
+    expires INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS chat_sessions_expires_idx ON chat_sessions(expires);
+`);
+
+class SQLiteSessionStore extends session.Store {
+  get(sid, callback) {
+    try {
+      const row = db.prepare("SELECT sess, expires FROM chat_sessions WHERE sid = ?").get(sid);
+      if (!row) return callback(null, null);
+      if (row.expires <= Date.now()) {
+        db.prepare("DELETE FROM chat_sessions WHERE sid = ?").run(sid);
+        return callback(null, null);
+      }
+      callback(null, JSON.parse(row.sess));
+    } catch (error) {
+      callback(error);
+    }
+  }
+
+  set(sid, sess, callback = () => {}) {
+    try {
+      const expires = sess.cookie?.expires
+        ? new Date(sess.cookie.expires).getTime()
+        : Date.now() + (Number(sess.cookie?.maxAge) || 7 * 24 * 60 * 60 * 1000);
+      db.prepare(`
+        INSERT INTO chat_sessions (sid, sess, expires) VALUES (?, ?, ?)
+        ON CONFLICT(sid) DO UPDATE SET sess = excluded.sess, expires = excluded.expires
+      `).run(sid, JSON.stringify(sess), expires);
+      db.prepare("DELETE FROM chat_sessions WHERE expires <= ?").run(Date.now());
+      callback(null);
+    } catch (error) {
+      callback(error);
+    }
+  }
+
+  destroy(sid, callback = () => {}) {
+    try {
+      db.prepare("DELETE FROM chat_sessions WHERE sid = ?").run(sid);
+      callback(null);
+    } catch (error) {
+      callback(error);
+    }
+  }
+
+  touch(sid, sess, callback = () => {}) {
+    this.set(sid, sess, callback);
+  }
+}
+
 const sessionMiddleware = session({
   name: "chat.sid",
   secret: process.env.SESSION_SECRET,
+  store: new SQLiteSessionStore(),
   resave: false,
   saveUninitialized: false,
   cookie: {
