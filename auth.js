@@ -21,27 +21,7 @@ if (process.env.DATA_DIR) {
   require("fs").mkdirSync(dataDir, { recursive: true });
 }
 
-const dbPath = path.join(dataDir, "users.db");
-const legacyDbPath = path.join(__dirname, "users.db");
-
-// On the first boot after attaching a disk, preserve an existing local DB
-// when it is still available and the persistent copy does not exist yet.
-if (
-  dbPath !== legacyDbPath &&
-  !require("fs").existsSync(dbPath) &&
-  require("fs").existsSync(legacyDbPath)
-) {
-  const legacyDb = new Database(legacyDbPath);
-  legacyDb.backup(dbPath)
-    .then(() => legacyDb.close())
-    .catch((error) => {
-      console.error("Could not migrate legacy SQLite database:", error.message);
-      legacyDb.close();
-      process.exit(1);
-    });
-}
-
-const db = new Database(dbPath);
+const db = new Database(path.join(dataDir, "users.db"));
 
 const googleClient = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID
