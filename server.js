@@ -37,6 +37,10 @@ app.get("/chat", requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, "chat.html"));
 });
 
+app.get("/reels", requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, "reels.html"));
+});
+
 const server = http.createServer(app);
 const io = new Server(server);
 
