@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChatSpace Creator Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#071018;--panel:#111e29;--line:#293c49;--mint:#25d5b2;--muted:#a9bac4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f8fa;font:15px Arial,sans-serif}header{display:flex;justify-content:space-between;align-items:center;padding:18px 5%;border-bottom:1px solid var(--line);background:#0b1721}a{color:var(--mint);text-decoration:none}.brand{font-size:22px;font-weight:900;color:var(--mint)}main{max-width:1100px;margin:28px auto;padding:0 18px}h1{margin-bottom:6px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:24px 0}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}.metric{font-size:30px;font-weight:900;margin-top:8px;color:var(--mint)}table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:14px;overflow:hidden}th,td{text-align:left;padding:13px;border-bottom:1px solid var(--line)}th{color:var(--mint)}button{border:0;border-radius:10px;padding:10px 14px;background:var(--mint);font-weight:800;cursor:pointer}.empty{padding:24px;text-align:center;color:var(--muted)}@media(max-width:600px){header{align-items:flex-start;gap:10px;flex-direction:column}main{margin:18px auto}th,td{padding:9px;font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="brand">ChatSpace <span style="color:white">Creator Studio</span></div><nav><a href="/reels">← Back to Reels</a>　<a href="/chat">Chat</a></nav></header>
+<main>
+<h1>Your channel overview</h1><p class="muted">Track how your public Reels are performing. Counts are based on ChatSpace account activity.</p>
+<section class="grid" id="metrics"><div class="card">Loading your analytics…</div></section>
+<h2>Your published Reels</h2>
+<div class="card" style="overflow-x:auto"><table><thead><tr><th>Reel</th><th>Views</th><th>Likes</th><th>Dislikes</th><th>Comments</th></tr></thead><tbody id="videos"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
+<p class="muted" id="status" aria-live="polite"></p>
+</main>
+<script>
+async function load(){
+ const status=document.getElementById("status");
+ try{
+  const response=await fetch("/api/creator-studio/overview",{credentials:"same-origin"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load analytics.");
+  const m=data.summary;
+  const cards=[["Published Reels",m.reels],["Views",m.views],["Likes",m.likes],["Dislikes",m.dislikes],["Comments",m.comments],["Followers",m.followers]];
+  document.getElementById("metrics").innerHTML=cards.map(([label,value])=>'<div class="card"><div class="muted">'+label+'</div><div class="metric">'+Number(value||0).toLocaleString()+'</div></div>').join("");
+  const body=document.getElementById("videos");
+  body.innerHTML=data.videos.length?data.videos.map(v=>'<tr><td>#'+v.id+' · '+String(v.caption||"Untitled Reel").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))+'<br><span class="muted">'+v.category+'</span></td><td>'+v.views+'</td><td>'+v.likes+'</td><td>'+v.dislikes+'</td><td>'+v.comments+'</td></tr>').join(""):'<tr><td colspan="5" class="empty">You have not published any Reels yet.</td></tr>';
+ }catch(e){status.textContent=e.message;document.getElementById("videos").innerHTML='<tr><td colspan="5">Analytics unavailable.</td></tr>';}
+}
+load();
+</script>
+</body></html>
