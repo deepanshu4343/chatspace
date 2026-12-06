@@ -528,6 +528,9 @@ let generalHistory = [];
 let pendingPrivate = [];
 let replyTarget = null;
 let replyPreviewText = "";
+function draftStorageKey(){return "chatspace:draft:"+(currentUser?.username||"account")+":"+(selectedUsername||"general");}
+function saveCurrentDraft(){try{const k=draftStorageKey();if(input.value)localStorage.setItem(k,input.value);else localStorage.removeItem(k);}catch{}}
+function restoreCurrentDraft(){try{input.value=localStorage.getItem(draftStorageKey())||"";input.style.height="46px";input.style.height=Math.min(input.scrollHeight,120)+"px";}catch{input.value="";}}
 
 function avatarLetter(name) {
   return (name || "?").charAt(0).toUpperCase();
@@ -609,6 +612,8 @@ function addMessageActions(item, data, mine) {
     button.addEventListener("click", callback);
     tools.appendChild(button);
   }
+
+  action("📋 Copy", async () => {try{await navigator.clipboard.writeText(data.text||"");showToast("Message copied.");}catch{showToast("Copy is unavailable in this browser.");}});
 
   action("↩ Reply", () => {
     setReply(data.id, data.text, data.from || data.username);
@@ -812,7 +817,9 @@ function openPrivateChat(username) {
     socket.emit("stop typing", {to:selectedUsername});
   }
 
+  saveCurrentDraft();
   selectedUsername = username;
+  restoreCurrentDraft();
   unread[username] = 0;
   cancelReply();
 
@@ -836,7 +843,9 @@ function openGeneralChat() {
     socket.emit("stop typing", {to:selectedUsername});
   }
 
+  saveCurrentDraft();
   selectedUsername = null;
+  restoreCurrentDraft();
   cancelReply();
 
   $("typing").textContent = "";
@@ -1202,13 +1211,24 @@ form.addEventListener("submit", event => {
   }
 
   input.value = "";
+  saveCurrentDraft();
   input.style.height = "46px";
   input.focus();
 });
 
 /* TYPING */
 
+document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); search.focus(); search.select(); }
+  if (event.key === "Escape") {
+    const settings = $("settingsOverlay"), messageSearch = $("messageSearch");
+    if (settings?.classList.contains("open")) settings.classList.remove("open");
+    if (messageSearch?.classList.contains("open")) messageSearch.classList.remove("open");
+  }
+});
+
 input.addEventListener("input", () => {
+  saveCurrentDraft();
   input.style.height = "46px";
   input.style.height = Math.min(input.scrollHeight, 120) + "px";
 
