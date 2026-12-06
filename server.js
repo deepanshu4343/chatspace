@@ -41,7 +41,13 @@ app.get("/reels", requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, "reels.html"));
 });
 
-app.get("/creator-studio", requireAuth, (req, res) => {
+app.get("/creator-studio/login", (req, res) => {
+  if (req.session.user) return res.redirect("/creator-studio");
+  res.sendFile(path.join(__dirname, "creator-studio-login.html"));
+});
+
+app.get("/creator-studio", (req, res) => {
+  if (!req.session.user) return res.redirect("/creator-studio/login");
   res.sendFile(path.join(__dirname, "creator-studio.html"));
 });
 
