@@ -36,8 +36,8 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
     });
     try {
       const uploaded = await new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(
-          { resource_type: "video", folder: "chatspace/reels", chunk_size: 6000000 },
+        const stream = cloudinary.uploader.upload_chunked_stream(
+          { resource_type: "video", folder: "chatspace/reels", chunk_size: 20000000 },
           (error, result) => error ? reject(error) : resolve(result)
         );
         fs.createReadStream(req.file.path).on("error", reject).pipe(stream);
@@ -56,7 +56,7 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
         return res.status(502).json({ error: "Cloudinary rejected the credentials. Check the cloud name, API key and API secret in Render." });
       }
       if (cloudinaryCode === 400) {
-        return res.status(502).json({ error: "Cloudinary could not process this video. Try an MP4 video under 50 MB." });
+        return res.status(502).json({ error: "Cloudinary could not process this video. Try an MP4, WebM, OGG, or MOV video under 500 MB." });
       }
       res.status(502).json({ error: "Cloudinary upload failed. Check your Cloudinary account and try again." });
     } finally {
