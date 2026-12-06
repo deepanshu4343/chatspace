@@ -24,6 +24,7 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
     if (!req.file) return res.status(400).json({ error: "Choose a video first." });
     if (req.body.rightsConfirmed !== "true") return res.status(400).json({ error: "Confirm that you own this video or have permission to use it." });
     const caption = typeof req.body.caption === "string" ? req.body.caption.trim().slice(0, 300) : "";
+    const category = safeCategory(req.body.category);
     cloudinary.config({
       cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
       api_key: process.env.CLOUDINARY_API_KEY,
@@ -37,7 +38,7 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
         );
         stream.end(req.file.buffer);
       });
-      const result = db.prepare("INSERT INTO reels (user_id, video_url, caption, created_at, status) VALUES (?, ?, ?, ?, 'published')").run(req.session.user.id, uploaded.secure_url, caption, Date.now());
+      const result = db.prepare("INSERT INTO reels (user_id, video_url, caption, created_at, status, category) VALUES (?, ?, ?, ?, 'published', ?)").run(req.session.user.id, uploaded.secure_url, caption, Date.now(), category);
       res.status(201).json({ message: "Reel uploaded!", id: result.lastInsertRowid });
     } catch (error) {
       console.error("Reel upload error:", error.message);
@@ -49,6 +50,12 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
 
 db.exec("CREATE TABLE IF NOT EXISTS reels (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, video_url TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'published'); CREATE TABLE IF NOT EXISTS reel_likes (reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (reel_id, user_id)); CREATE TABLE IF NOT EXISTS reel_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS reel_saves (reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (reel_id, user_id)); CREATE TABLE IF NOT EXISTS reel_views (reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, viewed_at INTEGER NOT NULL, PRIMARY KEY (reel_id, user_id)); CREATE TABLE IF NOT EXISTS reel_promotions (reel_id INTEGER PRIMARY KEY, extra_views INTEGER NOT NULL DEFAULT 0, updated_by INTEGER NOT NULL, updated_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS reel_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, reason TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(reel_id, user_id)); CREATE INDEX IF NOT EXISTS reels_feed_idx ON reels(status, created_at DESC); CREATE INDEX IF NOT EXISTS reel_comments_idx ON reel_comments(reel_id, id);");
 
+
+try { db.exec("ALTER TABLE reels ADD COLUMN category TEXT NOT NULL DEFAULT 'Other'"); } catch (error) { if (!String(error.message).includes("duplicate column")) throw error; }
+db.exec("CREATE TABLE IF NOT EXISTS reel_interest_events (user_id INTEGER NOT NULL, reel_id INTEGER NOT NULL, category TEXT NOT NULL, event TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(user_id, reel_id, event)); CREATE INDEX IF NOT EXISTS reel_interest_user_idx ON reel_interest_events(user_id, category);");
+const REEL_CATEGORIES = ["Comedy", "Gaming", "Sports", "Music", "Education", "Pets", "Food", "Lifestyle", "Other"];
+function safeCategory(value) { return REEL_CATEGORIES.includes(value) ? value : "Other"; }
+
 function publicReel(row, viewerId) {
   const likes = db.prepare("SELECT COUNT(*) AS n FROM reel_likes WHERE reel_id = ?").get(row.id).n;
   const comments = db.prepare("SELECT COUNT(*) AS n FROM reel_comments WHERE reel_id = ?").get(row.id).n;
@@ -58,6 +65,7 @@ function publicReel(row, viewerId) {
     id: row.id,
     videoUrl: row.video_url,
     caption: row.caption,
+    category: row.category || "Other",
     creator: row.username,
     createdAt: row.created_at,
     likes,
@@ -75,20 +83,27 @@ function findReel(id) {
 }
 
 router.get("/api/reels", requireAuth, (req, res) => {
-  const rows = db.prepare("SELECT r.*, u.username FROM reels r JOIN users u ON u.id = r.user_id WHERE r.status = 'published' ORDER BY r.created_at DESC LIMIT 100").all();
-  res.json({ reels: rows.map(row => publicReel(row, req.session.user.id)) });
+  const mode = req.query.feed === "explore" ? "explore" : "for-you";
+  let rows;
+  if (mode === "explore") {
+    rows = db.prepare("SELECT r.*, u.username FROM reels r JOIN users u ON u.id = r.user_id WHERE r.status = 'published' ORDER BY r.created_at DESC LIMIT 100").all();
+  } else {
+    rows = db.prepare("SELECT r.*, u.username, COALESCE((SELECT SUM(CASE e.event WHEN 'view' THEN 1 WHEN 'like' THEN 4 WHEN 'save' THEN 5 WHEN 'not_interested' THEN -8 ELSE 0 END) FROM reel_interest_events e WHERE e.user_id = ? AND e.category = r.category), 0) AS interest_score FROM reels r JOIN users u ON u.id = r.user_id WHERE r.status = 'published' ORDER BY interest_score DESC, r.created_at DESC LIMIT 100").all(req.session.user.id);
+  }
+  res.json({ feed: mode, reels: rows.map(row => publicReel(row, req.session.user.id)) });
 });
 
 router.post("/api/reels", requireAuth, (req, res) => {
   const videoUrl = typeof req.body.videoUrl === "string" ? req.body.videoUrl.trim() : "";
   if (req.body.rightsConfirmed !== true) return res.status(400).json({ error: "Confirm that you own this video or have permission to use it." });
   const caption = typeof req.body.caption === "string" ? req.body.caption.trim().slice(0, 300) : "";
+  const category = safeCategory(req.body.category);
   let parsed;
   try { parsed = new URL(videoUrl); } catch { return res.status(400).json({ error: "Enter a valid video URL." }); }
   if (parsed.protocol !== "https:" || !["mp4", "webm", "ogg"].includes(parsed.pathname.split(".").pop().toLowerCase())) {
     return res.status(400).json({ error: "Use a public HTTPS MP4, WebM, or OGG video link." });
   }
-  const result = db.prepare("INSERT INTO reels (user_id, video_url, caption, created_at, status) VALUES (?, ?, ?, ?, 'published')").run(req.session.user.id, videoUrl, caption, Date.now());
+  const result = db.prepare("INSERT INTO reels (user_id, video_url, caption, created_at, status, category) VALUES (?, ?, ?, ?, 'published', ?)").run(req.session.user.id, videoUrl, caption, Date.now(), category);
   res.status(201).json({ message: "Reel published!", id: result.lastInsertRowid });
 });
 
@@ -97,7 +112,7 @@ router.post("/api/reels/:id/like", requireAuth, (req, res) => {
   if (!reel) return res.status(404).json({ error: "Reel not found." });
   const existing = db.prepare("SELECT 1 FROM reel_likes WHERE reel_id = ? AND user_id = ?").get(reel.id, req.session.user.id);
   if (existing) db.prepare("DELETE FROM reel_likes WHERE reel_id = ? AND user_id = ?").run(reel.id, req.session.user.id);
-  else db.prepare("INSERT INTO reel_likes (reel_id, user_id, created_at) VALUES (?, ?, ?)").run(reel.id, req.session.user.id, Date.now());
+  else { db.prepare("INSERT INTO reel_likes (reel_id, user_id, created_at) VALUES (?, ?, ?)").run(reel.id, req.session.user.id, Date.now()); db.prepare("INSERT OR IGNORE INTO reel_interest_events (user_id, reel_id, category, event, created_at) VALUES (?, ?, ?, 'like', ?)").run(req.session.user.id, reel.id, reel.category || "Other", Date.now()); }
   res.json({ liked: !existing, likes: db.prepare("SELECT COUNT(*) AS n FROM reel_likes WHERE reel_id = ?").get(reel.id).n });
 });
 
@@ -106,15 +121,24 @@ router.post("/api/reels/:id/save", requireAuth, (req, res) => {
   if (!reel) return res.status(404).json({ error: "Reel not found." });
   const existing = db.prepare("SELECT 1 FROM reel_saves WHERE reel_id = ? AND user_id = ?").get(reel.id, req.session.user.id);
   if (existing) db.prepare("DELETE FROM reel_saves WHERE reel_id = ? AND user_id = ?").run(reel.id, req.session.user.id);
-  else db.prepare("INSERT INTO reel_saves (reel_id, user_id, created_at) VALUES (?, ?, ?)").run(reel.id, req.session.user.id, Date.now());
+  else { db.prepare("INSERT INTO reel_saves (reel_id, user_id, created_at) VALUES (?, ?, ?)").run(reel.id, req.session.user.id, Date.now()); db.prepare("INSERT OR IGNORE INTO reel_interest_events (user_id, reel_id, category, event, created_at) VALUES (?, ?, ?, 'save', ?)").run(req.session.user.id, reel.id, reel.category || "Other", Date.now()); }
   res.json({ saved: !existing });
 });
 
 router.post("/api/reels/:id/view", requireAuth, (req, res) => {
   const reel = findReel(Number(req.params.id));
   if (!reel) return res.status(404).json({ error: "Reel not found." });
-  db.prepare("INSERT OR IGNORE INTO reel_views (reel_id, user_id, viewed_at) VALUES (?, ?, ?)").run(reel.id, req.session.user.id, Date.now());
+  const viewed = db.prepare("INSERT OR IGNORE INTO reel_views (reel_id, user_id, viewed_at) VALUES (?, ?, ?)").run(reel.id, req.session.user.id, Date.now());
+  if (viewed.changes) db.prepare("INSERT OR IGNORE INTO reel_interest_events (user_id, reel_id, category, event, created_at) VALUES (?, ?, ?, 'view', ?)").run(req.session.user.id, reel.id, reel.category || "Other", Date.now());
   res.json({ views: db.prepare("SELECT COUNT(*) AS n FROM reel_views WHERE reel_id = ?").get(reel.id).n });
+});
+
+
+router.post("/api/reels/:id/not-interested", requireAuth, (req, res) => {
+  const reel = findReel(Number(req.params.id));
+  if (!reel) return res.status(404).json({ error: "Reel not found." });
+  db.prepare("INSERT OR IGNORE INTO reel_interest_events (user_id, reel_id, category, event, created_at) VALUES (?, ?, ?, 'not_interested', ?)").run(req.session.user.id, reel.id, reel.category || "Other", Date.now());
+  res.json({ message: "We'll recommend fewer Reels in this category." });
 });
 
 router.get("/api/reels/:id/comments", requireAuth, (req, res) => {
