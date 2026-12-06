@@ -407,6 +407,21 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
 @media(min-width:700px){.camera-card{width:min(100%,520px);height:100dvh}.camera-preview{inset:0}.camera-lens-dock{grid-template-columns:100px 84px minmax(0,1fr)}}
 @media(max-width:390px){.camera-topbar{gap:6px;padding:0 10px}.camera-avatar,.camera-top-icon{width:40px;height:40px}.camera-lens-dock{grid-template-columns:82px 72px minmax(0,1fr);gap:6px;padding-left:7px;padding-right:7px}.camera-shutter{width:68px;height:68px}.camera-filters{gap:6px}.camera-filters button{flex-basis:55px;width:55px}.camera-bottom-nav{height:64px}}
 
+
+
+/* Snapchat-inspired mobile navigation */
+.mobile-app-nav{display:none}
+@media(max-width:650px){
+  .mobile-app-nav{position:fixed;left:0;right:0;bottom:0;z-index:35;height:66px;padding:6px 8px max(6px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,1fr);align-items:center;background:#101010f5;border-top:1px solid #ffffff20;backdrop-filter:blur(18px)}
+  .mobile-app-nav button,.mobile-app-nav a{min-width:0;display:grid;justify-items:center;align-content:center;gap:3px;height:100%;padding:3px;border:0;background:transparent;color:#f7f7f7;text-decoration:none}
+  .mobile-app-nav span{font-size:25px;line-height:1.1}
+  .mobile-app-nav small{font-size:10px;color:#c9c9c9}
+  .mobile-app-nav button.active span,.mobile-app-nav a:active span{color:#4de2c1}
+  aside{padding-bottom:66px}
+  main{padding-bottom:66px}
+  .composer{padding-bottom:10px}
+  .reels-corner{display:none}
+}
 </style>
 </head>
 
@@ -483,6 +498,13 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
     <button id="send" type="submit" disabled>➤</button>
   </form>
 </main>
+  <nav class="mobile-app-nav" aria-label="ChatSpace navigation">
+    <button type="button" id="mobileNavChats" class="active"><span>▢</span><small>Chats</small></button>
+    <button type="button" id="mobileNavCamera"><span>◎</span><small>Camera</small></button>
+    <button type="button" id="mobileNavFriends"><span>♧</span><small>Friends</small></button>
+    <a href="/reels"><span>▶</span><small>Reels</small></a>
+    <button type="button" id="mobileNavProfile"><span>☺</span><small>Profile</small></button>
+  </nav>
 </div>
 
 <!-- SETTINGS -->
@@ -1614,8 +1636,9 @@ $("previewToggle").addEventListener("change", () => {
   openButton.type = "button";
   openButton.className = "icon-btn";
   openButton.id = "openCameraStudio";
-  openButton.title = "Camera filters";
-  openButton.textContent = "✨";
+  openButton.title = "Open Camera Studio";
+  openButton.setAttribute("aria-label", "Open Camera Studio");
+  openButton.textContent = "📷";
   const actions = document.querySelector(".header-actions");
   if (actions) actions.insertBefore(openButton, actions.firstChild);
   const modal = $("cameraStudio"), video = $("cameraVideo"), canvas = $("cameraCanvas");
@@ -1669,6 +1692,26 @@ $("previewToggle").addEventListener("change", () => {
     showToast("Photo captured and downloaded!");
   });
   document.addEventListener("keydown",async e=>{if(e.key==="Escape"&&modal.style.display==="flex"){modal.style.display="none";await stopCamera();}});
+  const mobileNav = {
+    chats: $("mobileNavChats"),
+    camera: $("mobileNavCamera"),
+    friends: $("mobileNavFriends"),
+    profile: $("mobileNavProfile")
+  };
+  mobileNav.chats?.addEventListener("click", () => {
+    app.classList.remove("chat-open");
+    mobileNav.chats.classList.add("active");
+    mobileNav.friends?.classList.remove("active");
+  });
+  mobileNav.camera?.addEventListener("click", () => openButton.click());
+  mobileNav.friends?.addEventListener("click", () => {
+    app.classList.remove("chat-open");
+    mobileNav.friends.classList.add("active");
+    mobileNav.chats?.classList.remove("active");
+    $("search")?.focus();
+  });
+  mobileNav.profile?.addEventListener("click", () => $("settingsButton")?.click());
+
   applyFilter();
 })();
 
