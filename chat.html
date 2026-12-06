@@ -360,6 +360,53 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
 .camera-note{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 2px 0}
 @media(max-width:650px){.camera-studio{padding:8px}.camera-card{padding:12px}.camera-preview{aspect-ratio:3/4}}
 
+
+/* ChatSpace full-screen live camera — mobile-first camera app layout */
+.camera-studio{display:none;position:fixed;inset:0;z-index:90;background:#000;padding:0;align-items:stretch;justify-content:center}
+.camera-card{position:relative;width:100%;height:100dvh;max-height:none;max-width:none;overflow:hidden;background:#000;border:0;border-radius:0;padding:0;box-shadow:none}
+.camera-preview{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;background:#000;border-radius:0;overflow:hidden;display:block}
+.camera-preview video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}
+.camera-vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0008 0%,transparent 22%,transparent 62%,#0008 100%)}
+.camera-status{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);padding:9px 14px;border-radius:22px;background:#0009;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}
+.camera-status.live{top:auto;left:16px;bottom:190px;transform:none;padding:5px 9px;font-size:10px;letter-spacing:.6px;background:#0008}
+.camera-status[hidden]{display:none}
+.camera-sticker{z-index:3;top:24%;font-size:clamp(48px,11vw,92px)}
+.camera-memory-preview{position:absolute;z-index:2;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.camera-topbar{position:absolute;top:max(14px,env(safe-area-inset-top));left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;padding:0 16px}
+.camera-avatar,.camera-top-icon,.camera-tool{width:44px;height:44px;display:grid;place-items:center;background:#08080870;color:#fff;border:0;border-radius:50%;font-size:27px;text-shadow:0 2px 4px #000}
+.camera-avatar{font-size:17px;font-weight:900;background:linear-gradient(135deg,#4de2c1,#5b9dff);color:#07131b}
+.camera-top-spacer{flex:1}
+.camera-top-icon:hover,.camera-tool:hover{background:#ffffff24}
+.camera-side-tools{position:absolute;right:12px;top:16%;z-index:5;display:grid;gap:10px}
+.camera-tool{background:transparent;font-size:29px}
+.camera-searchbar{position:absolute;top:75px;left:16px;right:70px;z-index:8}
+.camera-searchbar input{width:100%;padding:11px 15px;border:1px solid #ffffff55;border-radius:24px;background:#111e;color:#fff;outline:none}
+.camera-more-menu{position:absolute;right:13px;top:40%;z-index:8;display:grid;gap:8px;width:210px;padding:13px;border:1px solid #ffffff30;border-radius:14px;background:#171717ed;color:#fff;font-size:12px}
+.camera-more-menu[hidden],.camera-searchbar[hidden]{display:none}
+.camera-more-menu button{padding:9px 12px;border:0;border-radius:9px;background:#333;color:white;text-align:left}
+.camera-bottom-area{position:absolute;left:0;right:0;bottom:0;z-index:5;padding-bottom:env(safe-area-inset-bottom);background:linear-gradient(transparent,#0007 13%,#000e 100%)}
+.camera-lens-dock{display:grid;grid-template-columns:minmax(92px,1fr) 82px minmax(0,1.65fr);align-items:center;gap:10px;padding:0 12px 15px}
+.camera-shortcuts{display:flex;align-items:center;justify-content:space-around;gap:4px}
+.camera-shortcuts button{display:grid;gap:5px;justify-items:center;background:transparent;color:#fff;border:0;padding:5px 1px;min-width:40px}
+.camera-shortcuts b{font-size:26px;line-height:1.1}.camera-shortcuts small{font-size:11px;color:#fff}
+.camera-shutter{width:76px;height:76px;border-radius:50%;padding:6px;background:transparent;border:5px solid #fff;display:grid;place-items:center;justify-self:center}
+.camera-shutter span{width:100%;height:100%;border-radius:50%;background:#ffffff08;display:block}
+.camera-shutter:active span{background:#ffffff88}
+.camera-filters{display:flex;align-items:center;gap:9px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:6px 2px}
+.camera-filters::-webkit-scrollbar{display:none}
+.camera-filters button{flex:0 0 60px;width:60px;height:72px;padding:4px 2px;border:2px solid transparent;border-radius:16px;background:#ffffff18;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.camera-filters button span{font-size:25px;line-height:1.1}
+.camera-filters button small{font-size:10px;color:#fff;white-space:nowrap}
+.camera-filters button.active{border-color:#fff;background:#ffffff30;box-shadow:0 0 0 1px #ffffff55}
+.camera-bottom-nav{height:70px;display:flex;align-items:center;justify-content:space-around;border-top:1px solid #ffffff25;background:#101010ed}
+.camera-bottom-nav button{min-width:52px;display:grid;justify-items:center;gap:4px;background:transparent;border:0;color:#fff;padding:7px}
+.camera-bottom-nav button span{font-size:26px;line-height:1}
+.camera-bottom-nav button small{font-size:10px;color:#ccc}
+.camera-bottom-nav button.selected span{color:#4de2c1}
+.camera-note{display:none}
+@media(min-width:700px){.camera-card{width:min(100%,520px);height:100dvh}.camera-preview{inset:0}.camera-lens-dock{grid-template-columns:100px 84px minmax(0,1fr)}}
+@media(max-width:390px){.camera-topbar{gap:6px;padding:0 10px}.camera-avatar,.camera-top-icon{width:40px;height:40px}.camera-lens-dock{grid-template-columns:82px 72px minmax(0,1fr);gap:6px;padding-left:7px;padding-right:7px}.camera-shutter{width:68px;height:68px}.camera-filters{gap:6px}.camera-filters button{flex-basis:55px;width:55px}.camera-bottom-nav{height:64px}}
+
 </style>
 </head>
 
@@ -519,31 +566,64 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
 </div>
 
 
-<div class="camera-studio" id="cameraStudio" role="dialog" aria-modal="true" aria-label="Camera filter studio">
+<div class="camera-studio" id="cameraStudio" role="dialog" aria-modal="true" aria-label="ChatSpace live camera">
   <section class="camera-card">
-    <div class="camera-top"><h2>✨ ChatSpace Camera Studio</h2><button class="icon-btn" id="closeCamera" type="button">✕</button></div>
     <div class="camera-preview">
       <video id="cameraVideo" autoplay playsinline muted></video>
       <div class="camera-sticker" id="cameraSticker"></div>
+      <img id="cameraMemoryPreview" class="camera-memory-preview" alt="Selected memory" hidden>
+      <div class="camera-vignette"></div>
+      <div class="camera-status" id="cameraStatus">Allow camera access to start</div>
+      <div class="camera-topbar">
+        <button class="camera-avatar" id="closeCamera" type="button" aria-label="Close camera">C</button>
+        <button class="camera-top-icon" id="cameraSearch" type="button" aria-label="Search lenses">⌕</button>
+        <div class="camera-top-spacer"></div>
+        <button class="camera-top-icon" id="cameraNotifications" type="button" aria-label="Notifications">♧</button>
+        <button class="camera-top-icon" id="cameraAddFriends" type="button" aria-label="Find friends">♙＋</button>
+        <button class="camera-top-icon" id="cameraSwitch" type="button" aria-label="Switch camera">⇄</button>
+      </div>
+      <div class="camera-searchbar" id="cameraSearchbar" hidden>
+        <input id="cameraSearchInput" type="search" placeholder="Search lenses…" autocomplete="off">
+      </div>
+      <div class="camera-side-tools">
+        <button class="camera-tool" id="cameraFlash" type="button" aria-label="Toggle camera light">ϟ</button>
+        <button class="camera-tool" id="cameraStickerButton" type="button" aria-label="Add sticker">☺</button>
+        <button class="camera-tool" id="cameraMusic" type="button" aria-label="Music">♫</button>
+        <button class="camera-tool" id="cameraMore" type="button" aria-label="More options">⌄</button>
+      </div>
+      <div class="camera-more-menu" id="cameraMoreMenu" hidden>
+        <button type="button" id="cameraFlip">Mirror selfie</button>
+        <span>Live camera filters are processed in your browser.</span>
+      </div>
+      <div class="camera-bottom-area">
+        <div class="camera-lens-dock">
+          <div class="camera-shortcuts">
+            <button type="button" id="cameraAI"><b>✦AI</b><small>AI</small></button>
+            <button type="button" id="cameraMemories"><b>▧</b><small>Memories</small></button>
+          </div>
+          <button type="button" class="camera-shutter" id="cameraCapture" aria-label="Take photo"><span></span></button>
+          <div class="camera-filters" id="cameraFilters" aria-label="Camera lenses">
+            <button type="button" data-filter="none" class="active"><span>◉</span><small>Original</small></button>
+            <button type="button" data-filter="warm"><span>🌅</span><small>Warm</small></button>
+            <button type="button" data-filter="cool"><span>❄️</span><small>Cool</small></button>
+            <button type="button" data-filter="mono"><span>◐</span><small>B&W</small></button>
+            <button type="button" data-filter="vintage"><span>🌸</span><small>Retro</small></button>
+            <button type="button" data-filter="dream"><span>✨</span><small>Dream</small></button>
+            <button type="button" data-filter="pop"><span>💖</span><small>Pop</small></button>
+            <button type="button" data-filter="invert"><span>🌈</span><small>Invert</small></button>
+          </div>
+        </div>
+        <div class="camera-bottom-nav">
+          <button type="button" id="cameraNavMap"><span>◎</span><small>Map</small></button>
+          <button type="button" id="cameraNavChat"><span>▢</span><small>Chat</small></button>
+          <button type="button" id="cameraNavLenses" class="selected"><span>☻</span><small>Lenses</small></button>
+          <button type="button" id="cameraNavFriends"><span>♧</span><small>Friends</small></button>
+          <button type="button" id="cameraNavReels"><span>▶</span><small>Reels</small></button>
+        </div>
+      </div>
     </div>
-    <div class="camera-filters" id="cameraFilters">
-      <button type="button" data-filter="none" class="active">Original</button>
-      <button type="button" data-filter="warm">Warm</button>
-      <button type="button" data-filter="cool">Cool</button>
-      <button type="button" data-filter="mono">B&W</button>
-      <button type="button" data-filter="vintage">Vintage</button>
-      <button type="button" data-filter="dream">Dream</button>
-      <button type="button" data-filter="pop">Pop</button>
-      <button type="button" data-filter="invert">Invert</button>
-    </div>
-    <div class="camera-controls">
-      <button type="button" id="cameraStickerButton">😎 Add sticker</button>
-      <button type="button" id="cameraFlip">↔ Flip</button>
-      <button type="button" class="primary" id="cameraCapture">◎ Capture photo</button>
-      <button type="button" id="cameraSwitch">Switch camera</button>
-    </div>
-    <p class="camera-note">Camera access is requested only when you open this studio. Photos are captured in your browser and downloaded to your device; they are not uploaded or shared automatically.</p>
     <canvas id="cameraCanvas" hidden></canvas>
+    <input id="cameraMemoryInput" type="file" accept="image/*" hidden>
   </section>
 </div>
 
@@ -1270,166 +1350,122 @@ document.addEventListener("keydown", event => {
     const settings = $("settingsOverlay"), messageSearch = $("messageSearch");
     if (settings) settings.style.display = "none";
     if (messageSearch) messageSearch.style.display = "none";
-    if (document.activeElement === input) input.blur();
+    if (document.activeElement === /* CHATSPACE LIVE CAMERA STUDIO */
+(() => {
+  const openButton=document.createElement("button");
+  openButton.type="button";openButton.className="icon-btn";openButton.id="openCameraStudio";
+  openButton.title="Open camera";openButton.textContent="📷";
+  const actions=document.querySelector(".header-actions");
+  if(actions) actions.insertBefore(openButton,actions.firstChild);
+
+  const modal=$("cameraStudio"),video=$("cameraVideo"),canvas=$("cameraCanvas");
+  const status=$("cameraStatus"),memoryPreview=$("cameraMemoryPreview");
+  const filterMap={
+    none:"none",warm:"sepia(.25) saturate(1.35) contrast(1.05)",
+    cool:"saturate(1.15) hue-rotate(12deg) brightness(1.04)",
+    mono:"grayscale(1) contrast(1.15)",vintage:"sepia(.55) contrast(1.12) saturate(.8)",
+    dream:"brightness(1.12) saturate(1.25) blur(.35px)",pop:"saturate(1.8) contrast(1.12)",
+    invert:"invert(1) hue-rotate(180deg)"
+  };
+  const stickers=["😎","🥰","😂","🐱","👑","✨","❤️","🦋","🤠","👽","🌈","🔥"];
+  let stream=null,activeFilter="none",stickerIndex=-1,facing="user",mirrored=true,torchOn=false;
+
+  function applyFilter(){
+    video.style.filter=filterMap[activeFilter]||"none";
+    document.querySelectorAll("#cameraFilters button").forEach(b=>b.classList.toggle("active",b.dataset.filter===activeFilter));
   }
-});
-
-input.addEventListener("input", () => {
-  saveCurrentDraft();
-  input.style.height = "46px";
-  input.style.height = Math.min(input.scrollHeight, 120) + "px";
-
-  if (!selectedUsername || !socket?.connected) return;
-
-  socket.emit("typing", {to:selectedUsername});
-  clearTimeout(typingTimer);
-
-  typingTimer = setTimeout(() => {
-    socket.emit("stop typing", {to:selectedUsername});
-  }, 1200);
-});
-
-input.addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    form.requestSubmit();
+  async function stopCamera(){
+    if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
+    video.srcObject=null;torchOn=false;
   }
-});
-
-/* NAVIGATION */
-
-$("back").addEventListener("click", () => {
-  app.classList.remove("chat-open");
-});
-
-$("generalButton").addEventListener("click", openGeneralChat);
-
-$("logout").addEventListener("click", async () => {
-  if (!confirm("Are you sure you want to log out?")) return;
-
-  try {
-    await fetch("/api/auth/logout", {
-      method:"POST",
-      credentials:"same-origin"
+  async function startCamera(){
+    await stopCamera();
+    if(!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is unavailable. Open ChatSpace using HTTPS in a supported browser.");
+    status.hidden=false;status.classList.remove("live");status.textContent="Starting camera…";
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:1920}},audio:false});
+    video.srcObject=stream;await video.play();
+    video.style.transform=mirrored?"scaleX(-1)":"none";
+    status.textContent="LIVE CAMERA";status.classList.add("live");
+    setTimeout(()=>{status.hidden=true;},1800);
+    applyFilter();
+  }
+  function closeStudio(){modal.style.display="none";stopCamera();memoryPreview.hidden=true;memoryPreview.removeAttribute("src");}
+  openButton.addEventListener("click",async()=>{
+    modal.style.display="flex";status.hidden=false;status.classList.remove("live");status.textContent="Starting camera…";
+    try{await startCamera();}
+    catch(error){status.hidden=false;status.classList.remove("live");status.textContent=error.name==="NotAllowedError"?"Allow camera permission in your browser":"Camera could not start — "+(error.message||"check camera permissions");showToast(status.textContent);}
+  });
+  $("closeCamera").addEventListener("click",closeStudio);
+  modal.addEventListener("click",e=>{if(e.target===modal)closeStudio();});
+  $("cameraFilters").addEventListener("click",e=>{
+    const button=e.target.closest("button[data-filter]");if(!button)return;
+    activeFilter=button.dataset.filter;applyFilter();
+  });
+  $("cameraStickerButton").addEventListener("click",()=>{
+    stickerIndex=(stickerIndex+1)%stickers.length;$("cameraSticker").textContent=stickers[stickerIndex];
+  });
+  $("cameraFlip").addEventListener("click",()=>{
+    mirrored=!mirrored;video.style.transform=mirrored?"scaleX(-1)":"none";
+  });
+  $("cameraSwitch").addEventListener("click",async()=>{
+    facing=facing==="user"?"environment":"user";mirrored=facing==="user";
+    try{await startCamera();}catch(error){showToast(error.message||"Could not switch camera.");}
+  });
+  $("cameraCapture").addEventListener("click",()=>{
+    if(!video.videoWidth||!video.videoHeight)return showToast("Wait for the live camera to start.");
+    const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext("2d");
+    ctx.save();if(mirrored){ctx.translate(w,0);ctx.scale(-1,1);}
+    ctx.filter=filterMap[activeFilter]||"none";ctx.drawImage(video,0,0,w,h);ctx.restore();
+    const sticker=$("cameraSticker").textContent;
+    if(sticker){ctx.font=Math.max(48,Math.round(w*.12))+"px system-ui";ctx.textAlign="center";ctx.shadowColor="#0008";ctx.shadowBlur=8;ctx.fillText(sticker,w/2,h*.2);}
+    const link=document.createElement("a");link.download="chatspace-photo-"+Date.now()+".png";link.href=canvas.toDataURL("image/png");link.click();
+    showToast("Photo captured and downloaded!");
+  });
+  $("cameraSearch").addEventListener("click",()=>{
+    const panel=$("cameraSearchbar");panel.hidden=!panel.hidden;
+    if(!panel.hidden)$("cameraSearchInput").focus();
+  });
+  $("cameraSearchInput").addEventListener("input",()=>{
+    const q=$("cameraSearchInput").value.trim().toLowerCase();
+    $("cameraFilters").querySelectorAll("button").forEach(button=>{
+      button.hidden=!button.textContent.toLowerCase().includes(q);
     });
-    location.href = "/";
-  } catch (error) {
-    showToast("Logout failed.");
-  }
-});
-
-/* THEME */
-
-function applyTheme(theme) {
-  document.body.classList.toggle("light", theme === "light");
-  $("themeButton").textContent = theme === "light" ? "🌙" : "☀️";
-  $("lightThemeToggle").checked = theme === "light";
-}
-
-let savedTheme = "dark";
-try {
-  savedTheme = localStorage.getItem("chatspace-theme") || "dark";
-} catch (error) {}
-
-applyTheme(savedTheme);
-
-$("themeButton").addEventListener("click", () => {
-  const theme = document.body.classList.contains("light") ? "dark" : "light";
-  applyTheme(theme);
-  localStorage.setItem("chatspace-theme", theme);
-});
-
-$("lightThemeToggle").addEventListener("change", () => {
-  const theme = $("lightThemeToggle").checked ? "light" : "dark";
-  applyTheme(theme);
-  localStorage.setItem("chatspace-theme", theme);
-});
-
-/* EMOJI PICKER */
-
-const emojiList = [
-  "😀","😁","😂","🤣","😊","😍",
-  "🥰","😘","😎","😭","😢","😡",
-  "👍","👎","👏","🙏","❤️","🔥",
-  "🎉","💯","🤝","😴","🤔","🙌"
-];
-
-emojiList.forEach(emoji => {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = emoji;
-
-  button.addEventListener("click", () => {
-    input.value += emoji;
-    input.focus();
-    $("emojiPanel").style.display = "none";
   });
-
-  $("emojiPanel").appendChild(button);
-});
-
-$("emojiButton").addEventListener("click", () => {
-  const panel = $("emojiPanel");
-  panel.style.display = panel.style.display === "grid" ? "none" : "grid";
-});
-
-/* MESSAGE SEARCH */
-
-$("searchMessagesButton").addEventListener("click", () => {
-  const panel = $("messageSearch");
-  const open = panel.style.display === "block";
-  panel.style.display = open ? "none" : "block";
-  if (!open) $("messageSearchInput").focus();
-});
-
-$("messageSearchInput").addEventListener("input", () => {
-  const query = $("messageSearchInput").value.toLowerCase();
-
-  messages.querySelectorAll(".message").forEach(item => {
-    item.style.display = item.textContent.toLowerCase().includes(query)
-      ? ""
-      : "none";
+  $("cameraNotifications").addEventListener("click",()=>showToast("Your ChatSpace notifications are in Chat."));
+  $("cameraAddFriends").addEventListener("click",()=>{closeStudio();showToast("Open your ChatSpace contacts to find friends.");});
+  $("cameraFlash").addEventListener("click",async()=>{
+    const track=stream?.getVideoTracks?.()[0];
+    if(!track)return showToast("Start the camera first.");
+    try{
+      const capabilities=track.getCapabilities?.();
+      if(!capabilities?.torch)return showToast("Flash is not supported by this camera.");
+      torchOn=!torchOn;await track.applyConstraints({advanced:[{torch:torchOn}]});
+      $("cameraFlash").style.color=torchOn?"#ffe27a":"#fff";
+    }catch(error){showToast("This device does not allow camera flash control.");}
   });
-});
-
-/* SETTINGS */
-
-$("settingsButton").addEventListener("click", async () => {
-  $("settingsOverlay").style.display = "flex";
-  await loadSettings();
-});
-
-$("closeSettings").addEventListener("click", () => {
-  $("settingsOverlay").style.display = "none";
-});
-
-$("settingsOverlay").addEventListener("click", event => {
-  if (event.target === $("settingsOverlay")) {
-    $("settingsOverlay").style.display = "none";
-  }
-});
-
-async function settingsRequest(url, data) {
-  const response = await fetch("/api/auth/" + url, {
-    method:"POST",
-    credentials:"same-origin",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify(data)
+  $("cameraMusic").addEventListener("click",()=>showToast("Choose music when creating a Reel in ChatSpace Reels."));
+  $("cameraMore").addEventListener("click",()=>{$("cameraMoreMenu").hidden=!$("cameraMoreMenu").hidden;});
+  $("cameraAI").addEventListener("click",()=>{
+    stickerIndex=(stickerIndex+1)%stickers.length;$("cameraSticker").textContent=stickers[stickerIndex];
+    activeFilter="dream";applyFilter();showToast("AI-style look applied. More lenses can be added later.");
   });
-
-  const result = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(result.error || result.message || "Request failed.");
-  }
-
-  return result;
-}
-
-async function loadSettings() {
-  try {
-    const response = await fetch("/api/auth/settings", {
-      credentials:"same-origin"
+  $("cameraMemories").addEventListener("click",()=>$("cameraMemoryInput").click());
+  $("cameraMemoryInput").addEventListener("change",()=>{
+    const file=$("cameraMemoryInput").files?.[0];if(!file)return;
+    if(!file.type.startsWith("image/"))return showToast("Choose an image file.");
+    memoryPreview.src=URL.createObjectURL(file);memoryPreview.hidden=false;
+    showToast("Memory preview opened. Take a new photo to return to camera.");
+  });
+  $("cameraNavChat").addEventListener("click",closeStudio);
+  $("cameraNavMap").addEventListener("click",()=>showToast("Map is not available yet."));
+  $("cameraNavLenses").addEventListener("click",()=>{$("cameraFilters").scrollIntoView({behavior:"smooth",block:"nearest",inline:"nearest"});});
+  $("cameraNavFriends").addEventListener("click",()=>{closeStudio();showToast("Your ChatSpace contacts are ready in Chat.");});
+  $("cameraNavReels").addEventListener("click",()=>location.href="/reels");
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal.style.display==="flex")closeStudio();});
+  applyFilter();
+})();
+ls:"same-origin"
     });
 
     const result = await response.json();
