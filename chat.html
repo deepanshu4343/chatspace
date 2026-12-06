@@ -1222,8 +1222,9 @@ document.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); search.focus(); search.select(); }
   if (event.key === "Escape") {
     const settings = $("settingsOverlay"), messageSearch = $("messageSearch");
-    if (settings?.classList.contains("open")) settings.classList.remove("open");
-    if (messageSearch?.classList.contains("open")) messageSearch.classList.remove("open");
+    if (settings) settings.style.display = "none";
+    if (messageSearch) messageSearch.style.display = "none";
+    if (document.activeElement === input) input.blur();
   }
 });
 
