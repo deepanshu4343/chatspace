@@ -64,6 +64,7 @@ function publicReel(row, viewerId) {
   const promo = db.prepare("SELECT extra_views FROM reel_promotions WHERE reel_id = ?").get(row.id);
   return {
     id: row.id,
+    creatorId: row.user_id,
     videoUrl: row.video_url,
     caption: row.caption,
     category: row.category || "Other",
