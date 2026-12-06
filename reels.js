@@ -202,7 +202,7 @@ router.post("/api/reels/:id/like", requireAuth, (req, res) => {
     db.prepare("INSERT INTO reel_likes (reel_id, user_id, created_at) VALUES (?, ?, ?)").run(reel.id, req.session.user.id, Date.now());
     db.prepare("INSERT OR IGNORE INTO reel_interest_events (user_id, reel_id, category, event, created_at) VALUES (?, ?, ?, 'like', ?)").run(req.session.user.id, reel.id, reel.category || "Other", Date.now());
   }
-  res.json({ liked: !existing, likes: db.prepare("SELECT COUNT(*) AS n FROM reel_likes WHERE reel_id = ?").get(reel.id).n, dislikes: db.prepare("SELECT COUNT(*) AS n FROM reel_dislikes WHERE reel_id = ?").get(reel.id).n });
+  res.json({ liked: !existing, likes: reel.hide_like_count ? null : db.prepare("SELECT COUNT(*) AS n FROM reel_likes WHERE reel_id = ?").get(reel.id).n, dislikes: db.prepare("SELECT COUNT(*) AS n FROM reel_dislikes WHERE reel_id = ?").get(reel.id).n });
 });
 
 router.post("/api/reels/:id/dislike", requireAuth, (req, res) => {
@@ -214,7 +214,7 @@ router.post("/api/reels/:id/dislike", requireAuth, (req, res) => {
     db.prepare("DELETE FROM reel_likes WHERE reel_id = ? AND user_id = ?").run(reel.id, req.session.user.id);
     db.prepare("INSERT INTO reel_dislikes (reel_id, user_id, created_at) VALUES (?, ?, ?)").run(reel.id, req.session.user.id, Date.now());
   }
-  res.json({ disliked: !existing, likes: db.prepare("SELECT COUNT(*) AS n FROM reel_likes WHERE reel_id = ?").get(reel.id).n, dislikes: db.prepare("SELECT COUNT(*) AS n FROM reel_dislikes WHERE reel_id = ?").get(reel.id).n });
+  res.json({ disliked: !existing, likes: reel.hide_like_count ? null : db.prepare("SELECT COUNT(*) AS n FROM reel_likes WHERE reel_id = ?").get(reel.id).n, dislikes: db.prepare("SELECT COUNT(*) AS n FROM reel_dislikes WHERE reel_id = ?").get(reel.id).n });
 });
 router.post("/api/reels/:id/save", requireAuth, (req, res) => {
   const reel = findReel(Number(req.params.id));
