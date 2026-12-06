@@ -22,6 +22,7 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
   videoUpload.single("video")(req, res, async err => {
     if (err) return res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "Video must be 50 MB or smaller." : err.message });
     if (!req.file) return res.status(400).json({ error: "Choose a video first." });
+    if (req.body.rightsConfirmed !== "true") return res.status(400).json({ error: "Confirm that you own this video or have permission to use it." });
     const caption = typeof req.body.caption === "string" ? req.body.caption.trim().slice(0, 300) : "";
     cloudinary.config({
       cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -80,6 +81,7 @@ router.get("/api/reels", requireAuth, (req, res) => {
 
 router.post("/api/reels", requireAuth, (req, res) => {
   const videoUrl = typeof req.body.videoUrl === "string" ? req.body.videoUrl.trim() : "";
+  if (req.body.rightsConfirmed !== true) return res.status(400).json({ error: "Confirm that you own this video or have permission to use it." });
   const caption = typeof req.body.caption === "string" ? req.body.caption.trim().slice(0, 300) : "";
   let parsed;
   try { parsed = new URL(videoUrl); } catch { return res.status(400).json({ error: "Enter a valid video URL." }); }
@@ -142,6 +144,53 @@ router.post("/api/reels/:id/report", requireAuth, (req, res) => {
     return res.status(409).json({ error: "You already reported this reel." });
   }
   res.json({ message: "Report received for review." });
+});
+
+
+function isChatSpaceOwner(userId) {
+  const owner = db.prepare("SELECT username FROM users WHERE id = ?").get(userId);
+  return Boolean(owner && owner.username.toLowerCase() === String(process.env.OWNER_USERNAME || "Owner-Deepanshu").toLowerCase());
+}
+
+db.exec("CREATE TABLE IF NOT EXISTS copyright_claims (id INTEGER PRIMARY KEY AUTOINCREMENT, reel_id INTEGER NOT NULL, reporter_id INTEGER NOT NULL, claimant_name TEXT NOT NULL, contact TEXT NOT NULL, work_description TEXT NOT NULL, details TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, reviewed_at INTEGER, reviewed_by INTEGER); CREATE INDEX IF NOT EXISTS copyright_claims_status_idx ON copyright_claims(status, created_at DESC);");
+
+router.post("/api/reels/:id/copyright-report", requireAuth, (req, res) => {
+  const reel = findReel(Number(req.params.id));
+  if (!reel) return res.status(404).json({ error: "Reel not found." });
+  const claimantName = typeof req.body.claimantName === "string" ? req.body.claimantName.trim().slice(0, 100) : "";
+  const contact = typeof req.body.contact === "string" ? req.body.contact.trim().slice(0, 200) : "";
+  const workDescription = typeof req.body.workDescription === "string" ? req.body.workDescription.trim().slice(0, 500) : "";
+  const details = typeof req.body.details === "string" ? req.body.details.trim().slice(0, 1500) : "";
+  if (!claimantName || !contact || !workDescription || !details) return res.status(400).json({ error: "Complete all copyright report fields." });
+  if (reel.user_id === req.session.user.id) return res.status(400).json({ error: "You cannot file a copyright claim against your own Reel." });
+  const recent = db.prepare("SELECT id FROM copyright_claims WHERE reel_id = ? AND reporter_id = ? AND status = 'pending'").get(reel.id, req.session.user.id);
+  if (recent) return res.status(409).json({ error: "You already have a pending claim for this Reel." });
+  db.prepare("INSERT INTO copyright_claims (reel_id, reporter_id, claimant_name, contact, work_description, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(reel.id, req.session.user.id, claimantName, contact, workDescription, details, Date.now());
+  res.status(201).json({ message: "Copyright claim submitted for review. The Reel is not automatically removed." });
+});
+
+router.get("/api/owner/copyright-claims", requireAuth, (req, res) => {
+  if (!isChatSpaceOwner(req.session.user.id)) return res.status(403).json({ error: "Owner access only." });
+  const claims = db.prepare("SELECT c.*, r.caption, r.video_url, u.username AS creator FROM copyright_claims c JOIN reels r ON r.id = c.reel_id JOIN users u ON u.id = r.user_id ORDER BY CASE c.status WHEN 'pending' THEN 0 ELSE 1 END, c.created_at DESC LIMIT 200").all();
+  res.json({ claims });
+});
+
+router.post("/api/owner/copyright-claims/:id/review", requireAuth, (req, res) => {
+  if (!isChatSpaceOwner(req.session.user.id)) return res.status(403).json({ error: "Owner access only." });
+  const action = req.body.action;
+  if (!["remove", "reject", "restore"].includes(action)) return res.status(400).json({ error: "Choose a valid review action." });
+  const claim = db.prepare("SELECT * FROM copyright_claims WHERE id = ?").get(Number(req.params.id));
+  if (!claim) return res.status(404).json({ error: "Claim not found." });
+  if (action === "remove") {
+    db.prepare("UPDATE reels SET status = 'removed_copyright' WHERE id = ?").run(claim.reel_id);
+    db.prepare("UPDATE copyright_claims SET status = 'accepted', reviewed_at = ?, reviewed_by = ? WHERE id = ?").run(Date.now(), req.session.user.id, claim.id);
+  } else if (action === "reject") {
+    db.prepare("UPDATE copyright_claims SET status = 'rejected', reviewed_at = ?, reviewed_by = ? WHERE id = ?").run(Date.now(), req.session.user.id, claim.id);
+  } else {
+    db.prepare("UPDATE reels SET status = 'published' WHERE id = ?").run(claim.reel_id);
+    db.prepare("UPDATE copyright_claims SET status = 'restored', reviewed_at = ?, reviewed_by = ? WHERE id = ?").run(Date.now(), req.session.user.id, claim.id);
+  }
+  res.json({ message: "Copyright review action saved." });
 });
 
 router.post("/api/owner/reels/:id/promotional-views", requireAuth, (req, res) => {
