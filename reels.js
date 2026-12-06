@@ -16,8 +16,8 @@ const videoUpload = multer({
 });
 
 router.post("/api/reels/upload", requireAuth, (req, res) => {
-  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
-    return res.status(503).json({ error: "Video uploads are not configured yet. Add the Cloudinary settings in Render." });
+  if (![process.env.CLOUDINARY_CLOUD_NAME, process.env.CLOUDINARY_API_KEY, process.env.CLOUDINARY_API_SECRET].every(value => typeof value === "string" && value.trim())) {
+    return res.status(503).json({ error: "Video uploads are not configured yet. Check all three Cloudinary environment variables in Render." });
   }
   videoUpload.single("video")(req, res, async err => {
     if (err) return res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "Video must be 50 MB or smaller." : err.message });
@@ -38,11 +38,19 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
         );
         stream.end(req.file.buffer);
       });
+      if (!uploaded?.secure_url) throw new Error("Cloudinary did not return a secure video URL.");
       const result = db.prepare("INSERT INTO reels (user_id, video_url, caption, created_at, status, category) VALUES (?, ?, ?, ?, 'published', ?)").run(req.session.user.id, uploaded.secure_url, caption, Date.now(), category);
       res.status(201).json({ message: "Reel uploaded!", id: result.lastInsertRowid });
     } catch (error) {
       console.error("Reel upload error:", error.message);
-      res.status(502).json({ error: "Video upload failed. Please try again." });
+      const cloudinaryCode = Number(error.http_code || error.statusCode || 0);
+      if (cloudinaryCode === 401 || cloudinaryCode === 403) {
+        return res.status(502).json({ error: "Cloudinary rejected the credentials. Check the cloud name, API key and API secret in Render." });
+      }
+      if (cloudinaryCode === 400) {
+        return res.status(502).json({ error: "Cloudinary could not process this video. Try an MP4 video under 50 MB." });
+      }
+      res.status(502).json({ error: "Cloudinary upload failed. Check your Cloudinary account and try again." });
     }
   });
 });
