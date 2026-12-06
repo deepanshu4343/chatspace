@@ -1,4 +1,8 @@
 const express = require("express");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const crypto = require("crypto");
 const { db, requireAuth } = require("./auth");
 
 const router = express.Router();
@@ -6,8 +10,8 @@ const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
 
 const videoUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024, files: 1 },
+  storage: multer.diskStorage({ destination: os.tmpdir(), filename: (req, file, cb) => cb(null, "chatspace-reel-" + crypto.randomBytes(16).toString("hex") + path.extname(file.originalname).slice(0, 10)) }),
+  limits: { fileSize: 500 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, cb) => {
     const allowed = ["video/mp4", "video/webm", "video/ogg", "video/quicktime"];
     if (!allowed.includes(file.mimetype)) return cb(new Error("Choose an MP4, WebM, OGG, or MOV video."));
@@ -20,7 +24,7 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
     return res.status(503).json({ error: "Video uploads are not configured yet. Check all three Cloudinary environment variables in Render." });
   }
   videoUpload.single("video")(req, res, async err => {
-    if (err) return res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "Video must be 50 MB or smaller." : err.message });
+    if (err) return res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "Video must be 500 MB or smaller." : err.message });
     if (!req.file) return res.status(400).json({ error: "Choose a video first." });
     if (req.body.rightsConfirmed !== "true") return res.status(400).json({ error: "Confirm that you own this video or have permission to use it." });
     const caption = typeof req.body.caption === "string" ? req.body.caption.trim().slice(0, 300) : "";
@@ -36,9 +40,13 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
           { resource_type: "video", folder: "chatspace/reels", chunk_size: 6000000 },
           (error, result) => error ? reject(error) : resolve(result)
         );
-        stream.end(req.file.buffer);
+        fs.createReadStream(req.file.path).on("error", reject).pipe(stream);
       });
       if (!uploaded?.secure_url) throw new Error("Cloudinary did not return a secure video URL.");
+      if (Number(uploaded.duration) > 90) {
+        await cloudinary.uploader.destroy(uploaded.public_id, { resource_type: "video" }).catch(() => {});
+        return res.status(400).json({ error: "Reels can be no longer than 1 minute 30 seconds." });
+      }
       const result = db.prepare("INSERT INTO reels (user_id, video_url, caption, created_at, status, category) VALUES (?, ?, ?, ?, 'published', ?)").run(req.session.user.id, uploaded.secure_url, caption, Date.now(), category);
       res.status(201).json({ message: "Reel uploaded!", id: result.lastInsertRowid });
     } catch (error) {
@@ -51,6 +59,8 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
         return res.status(502).json({ error: "Cloudinary could not process this video. Try an MP4 video under 50 MB." });
       }
       res.status(502).json({ error: "Cloudinary upload failed. Check your Cloudinary account and try again." });
+    } finally {
+      if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
     }
   });
 });
