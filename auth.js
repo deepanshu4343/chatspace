@@ -11,17 +11,9 @@ const { OAuth2Client } = require("google-auth-library");
 
 const router = express.Router();
 
-// Render's filesystem is ephemeral unless a persistent disk is mounted.
-// Set DATA_DIR to the disk mount path (for example, /var/data) in Render.
-const dataDir = process.env.DATA_DIR
-  ? path.resolve(process.env.DATA_DIR)
-  : __dirname;
-
-if (process.env.DATA_DIR) {
-  require("fs").mkdirSync(dataDir, { recursive: true });
-}
-
-const db = new Database(path.join(dataDir, "users.db"));
+// Keep the existing SQLite database in the application directory.
+// Render's filesystem is ephemeral; PostgreSQL is used separately for sessions.
+const db = new Database(path.join(__dirname, "users.db"));
 
 const googleClient = new OAuth2Client(
   process.env.GOOGLE_CLIENT_ID
