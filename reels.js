@@ -2,6 +2,49 @@ const express = require("express");
 const { db, requireAuth } = require("./auth");
 
 const router = express.Router();
+const multer = require("multer");
+const cloudinary = require("cloudinary").v2;
+
+const videoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 50 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const allowed = ["video/mp4", "video/webm", "video/ogg", "video/quicktime"];
+    if (!allowed.includes(file.mimetype)) return cb(new Error("Choose an MP4, WebM, OGG, or MOV video."));
+    cb(null, true);
+  }
+});
+
+router.post("/api/reels/upload", requireAuth, (req, res) => {
+  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+    return res.status(503).json({ error: "Video uploads are not configured yet. Add the Cloudinary settings in Render." });
+  }
+  videoUpload.single("video")(req, res, async err => {
+    if (err) return res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "Video must be 50 MB or smaller." : err.message });
+    if (!req.file) return res.status(400).json({ error: "Choose a video first." });
+    const caption = typeof req.body.caption === "string" ? req.body.caption.trim().slice(0, 300) : "";
+    cloudinary.config({
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET
+    });
+    try {
+      const uploaded = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { resource_type: "video", folder: "chatspace/reels", chunk_size: 6000000 },
+          (error, result) => error ? reject(error) : resolve(result)
+        );
+        stream.end(req.file.buffer);
+      });
+      const result = db.prepare("INSERT INTO reels (user_id, video_url, caption, created_at, status) VALUES (?, ?, ?, ?, 'published')").run(req.session.user.id, uploaded.secure_url, caption, Date.now());
+      res.status(201).json({ message: "Reel uploaded!", id: result.lastInsertRowid });
+    } catch (error) {
+      console.error("Reel upload error:", error.message);
+      res.status(502).json({ error: "Video upload failed. Please try again." });
+    }
+  });
+});
+
 
 db.exec("CREATE TABLE IF NOT EXISTS reels (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, video_url TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'published'); CREATE TABLE IF NOT EXISTS reel_likes (reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (reel_id, user_id)); CREATE TABLE IF NOT EXISTS reel_comments (id INTEGER PRIMARY KEY AUTOINCREMENT, reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS reel_saves (reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (reel_id, user_id)); CREATE TABLE IF NOT EXISTS reel_views (reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, viewed_at INTEGER NOT NULL, PRIMARY KEY (reel_id, user_id)); CREATE TABLE IF NOT EXISTS reel_promotions (reel_id INTEGER PRIMARY KEY, extra_views INTEGER NOT NULL DEFAULT 0, updated_by INTEGER NOT NULL, updated_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS reel_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, reel_id INTEGER NOT NULL, user_id INTEGER NOT NULL, reason TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(reel_id, user_id)); CREATE INDEX IF NOT EXISTS reels_feed_idx ON reels(status, created_at DESC); CREATE INDEX IF NOT EXISTS reel_comments_idx ON reel_comments(reel_id, id);");
 
