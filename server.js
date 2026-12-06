@@ -30,6 +30,7 @@ app.use(reelsRouter);
 app.use("/public", express.static(path.join(__dirname, "public")));
 
 app.get("/", (req, res) => {
+  if (req.session?.user) return res.redirect("/chat");
   res.sendFile(path.join(__dirname, "auth.html"));
 });
 
