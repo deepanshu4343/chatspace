@@ -606,6 +606,7 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
             <button type="button" data-filter="none" class="active"><span>◉</span><small>Original</small></button>
             <button type="button" data-filter="warm"><span>🌅</span><small>Warm</small></button>
             <button type="button" data-filter="cool"><span>❄️</span><small>Cool</small></button>
+            <button type="button" data-filter="night"><span>🌙</span><small>Night</small></button>
             <button type="button" data-filter="mono"><span>◐</span><small>B&W</small></button>
             <button type="button" data-filter="vintage"><span>🌸</span><small>Retro</small></button>
             <button type="button" data-filter="dream"><span>✨</span><small>Dream</small></button>
@@ -1362,7 +1363,7 @@ document.addEventListener("keydown", event => {
   const status=$("cameraStatus"),memoryPreview=$("cameraMemoryPreview");
   const filterMap={
     none:"none",warm:"sepia(.25) saturate(1.35) contrast(1.05)",
-    cool:"saturate(1.15) hue-rotate(12deg) brightness(1.04)",
+    cool:"saturate(1.15) hue-rotate(12deg) brightness(1.04)",night:"brightness(1.55) contrast(.9) saturate(1.12)",
     mono:"grayscale(1) contrast(1.15)",vintage:"sepia(.55) contrast(1.12) saturate(.8)",
     dream:"brightness(1.12) saturate(1.25) blur(.35px)",pop:"saturate(1.8) contrast(1.12)",
     invert:"invert(1) hue-rotate(180deg)"
