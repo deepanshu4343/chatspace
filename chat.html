@@ -327,6 +327,22 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
 #toast{background:#132b37;border:1px solid #2d5c5a;border-radius:13px}
 @media(max-width:650px){aside{width:100%}.side-header{background:linear-gradient(145deg,#10283a,#0d1928)}#messages{padding:15px}.composer{padding:10px}}
 
+
+/* Reels Corner shortcut */
+.reels-corner{
+ position:fixed;right:24px;bottom:24px;z-index:40;
+ display:flex;align-items:center;gap:9px;padding:13px 18px;
+ border-radius:999px;text-decoration:none;font-weight:800;
+ color:#06201d;background:linear-gradient(135deg,#4de2c1,#39b8e8);
+ border:1px solid #8ff4df;box-shadow:0 10px 32px #0008,0 0 0 5px #4de2c11a;
+ transition:transform .18s,filter .18s;
+}
+.reels-corner:hover{transform:translateY(-3px);filter:brightness(1.08)}
+.reels-corner .reels-icon{font-size:20px;line-height:1}
+@media(max-width:650px){
+ .reels-corner{right:15px;bottom:15px;padding:12px 16px;font-size:14px}
+}
+
 </style>
 </head>
 
@@ -484,6 +500,8 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
     </div>
   </div>
 </div>
+
+<a class="reels-corner" id="reelsCorner" href="/reels" aria-label="Open Reels Corner"><span class="reels-icon">▶</span><span>Reels</span></a>
 
 <div id="toast"></div>
 
