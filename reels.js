@@ -86,10 +86,12 @@ function findReel(id) {
 }
 
 router.get("/api/reels", requireAuth, (req, res) => {
-  const mode = ["explore", "following"].includes(req.query.feed) ? req.query.feed : "for-you";
+  const mode = ["explore", "following", "saved"].includes(req.query.feed) ? req.query.feed : "for-you";
   let rows;
   if (mode === "following") {
     rows = db.prepare("SELECT r.*, u.username FROM reels r JOIN users u ON u.id = r.user_id JOIN creator_follows f ON f.creator_id = r.user_id AND f.follower_id = ? WHERE r.status = 'published' ORDER BY r.created_at DESC LIMIT 100").all(req.session.user.id);
+  } else if (mode === "saved") {
+    rows = db.prepare("SELECT r.*, u.username FROM reels r JOIN users u ON u.id = r.user_id JOIN reel_saves s ON s.reel_id = r.id WHERE s.user_id = ? AND r.status = 'published' ORDER BY s.created_at DESC LIMIT 100").all(req.session.user.id);
   } else if (mode === "explore") {
     rows = db.prepare("SELECT r.*, u.username FROM reels r JOIN users u ON u.id = r.user_id WHERE r.status = 'published' ORDER BY r.created_at DESC LIMIT 100").all();
   } else {
