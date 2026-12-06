@@ -296,6 +296,37 @@ header {
   header {padding:10px}
   .header-actions {gap:4px}
 }
+
+/* ChatSpace premium visual refresh */
+:root{--bg:#070b14;--panel:#0d1522;--sidebar:#0a1220;--border:#1d2b3d;--accent:#4de2c1;--text:#edf5fb;--muted:#91a4b5;--bubble:#172638;--mine:#075b50;--header:#0d1725;--input:#111f2e}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 15% 0%,#123044 0,transparent 35%),#070b14}
+.app{max-width:1600px;height:100dvh;background:var(--panel);box-shadow:0 24px 90px #0008}
+aside{width:360px;background:linear-gradient(180deg,#0d1928,#091321);border-right:1px solid #203348}
+.side-header{padding:22px 20px 18px;background:linear-gradient(145deg,#10283a,#0d1928)}
+.logo{font-size:27px;letter-spacing:-1.2px;font-weight:850}
+.avatar{background:linear-gradient(135deg,#4de2c1,#5b9dff);color:#06201d;box-shadow:0 5px 18px #25d5b233}
+.icon-btn,.logout{border:1px solid #2b4053;background:#122235;color:#dceaf3;border-radius:12px;transition:.18s}
+.icon-btn:hover,.logout:hover{border-color:var(--accent);background:#183044;transform:translateY(-1px)}
+.search-wrap{padding:16px}
+.search,.settings-field input,#messageSearch input{background:#0b1725;border:1px solid #26394c;border-radius:13px;padding:13px 15px;transition:border-color .18s,box-shadow .18s}
+.search:focus,.settings-field input:focus,#messageSearch input:focus,#input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #4de2c11c;outline:none}
+.contact{padding:15px 17px;border-bottom:1px solid #1b2a3a;transition:background .15s}
+.contact:hover,.contact.active{background:#14283a}
+main{background:radial-gradient(ellipse at 70% 0%,#142b3b55,transparent 45%),#0c1522}
+header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #203348}
+#chatTitle{font-size:16px;letter-spacing:.1px}
+#messages{padding:26px;background-image:radial-gradient(#8da8ba0b 1px,transparent 1px);background-size:22px 22px}
+.bubble{padding:12px 15px;border:1px solid #ffffff0b;box-shadow:0 5px 16px #0002}
+.message.mine .bubble{border-color:#31d9b333}
+.composer{padding:16px;background:#0d1928;border-top:1px solid #203348}
+#input{height:50px;border-radius:16px;background:#101f2e;border-color:#26394c;padding:14px 18px}
+#send{width:50px;height:50px;background:linear-gradient(135deg,#4de2c1,#29b99d);box-shadow:0 7px 20px #25d5b233;transition:.18s}
+#send:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.settings-panel{background:#0e1928;border-color:#2b4053;border-radius:22px;box-shadow:0 28px 90px #0009}
+.settings-action{border-radius:11px;background:linear-gradient(135deg,#4de2c1,#29b99d)}
+#toast{background:#132b37;border:1px solid #2d5c5a;border-radius:13px}
+@media(max-width:650px){aside{width:100%}.side-header{background:linear-gradient(145deg,#10283a,#0d1928)}#messages{padding:15px}.composer{padding:10px}}
+
 </style>
 </head>
 
