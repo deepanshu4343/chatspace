@@ -49,7 +49,7 @@ input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(-
 <input id="promoReelId" type="number" min="1" placeholder="Reel ID">
 <input id="promoAmount" type="number" min="0" max="10000000" placeholder="Promotional views">
 <button id="setPromo" type="button">Set promotional views</button>
-<hr style="border-color:var(--line);margin:20px 0"><h2>Copyright review queue</h2><button id="loadClaims" type="button" class="ghost">Load claims</button><div id="copyrightQueue" class="note"></div>
+<hr style="border-color:var(--line);margin:20px 0"><h2>Copyright review queue</h2><button id="loadClaims" type="button" class="ghost">Load claims</button><div id="copyrightQueue" class="note"></div><hr style="border-color:var(--line);margin:20px 0"><h2>Community reports</h2><button id="loadReports" type="button" class="ghost">Load reports</button><div id="reportQueue" class="note"></div>
 </div>
 <div id="status" class="note" aria-live="polite"></div>
 </aside>
@@ -98,6 +98,19 @@ document.getElementById("loadClaims").addEventListener("click",async()=>{
  }catch(e){box.textContent=e.message;}
 });
 document.getElementById("copyrightQueue").addEventListener("click",async e=>{const b=e.target.closest("button[data-claim-action]");if(!b)return;try{await api("/api/owner/copyright-claims/"+b.dataset.claimId+"/review",{method:"POST",body:JSON.stringify({action:b.dataset.claimAction})});document.getElementById("loadClaims").click();statusBox.textContent="Copyright review updated.";}catch(err){statusBox.textContent=err.message;}});
+
+document.getElementById("loadReports").addEventListener("click",async()=>{
+ const box=document.getElementById("reportQueue");
+ try{
+  const data=await api("/api/owner/reel-reports");
+  if(!data.reports.length){box.textContent="No community reports yet.";return;}
+  box.innerHTML=data.reports.map(r=>'<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0"><b>Report #'+r.id+' · '+esc(r.status)+'</b><p>Reel #'+r.reel_id+' by @'+esc(r.creator)+'</p><p>Reported by @'+esc(r.reporter)+': '+esc(r.reason)+'</p><p>Reel status: '+esc(r.reel_status)+'</p><a href="'+esc(r.video_url)+'" target="_blank" rel="noopener">Open video</a>'+(r.status==="pending"?'<p><button data-report-action="remove" data-report-id="'+r.id+'">Remove Reel</button> <button class="ghost" data-report-action="dismiss" data-report-id="'+r.id+'">Dismiss</button></p>':'')+'</div>').join("");
+ }catch(e){box.textContent=e.message;}
+});
+document.getElementById("reportQueue").addEventListener("click",async e=>{
+ const b=e.target.closest("button[data-report-action]");if(!b)return;
+ try{await api("/api/owner/reel-reports/"+b.dataset.reportId+"/review",{method:"POST",body:JSON.stringify({action:b.dataset.reportAction})});document.getElementById("loadReports").click();statusBox.textContent="Community report reviewed.";}catch(err){statusBox.textContent=err.message;}
+});
 
 document.getElementById("setPromo").addEventListener("click",async()=>{try{const id=document.getElementById("promoReelId").value,amount=Number(document.getElementById("promoAmount").value);await api("/api/owner/reels/"+id+"/promotional-views",{method:"POST",body:JSON.stringify({amount})});statusBox.textContent="Promotional views updated.";await load();}catch(e){statusBox.textContent=e.message;}});
 document.getElementById("forYouTab").addEventListener("click",()=>{activeFeed="for-you";load();});
