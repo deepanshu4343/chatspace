@@ -27,7 +27,7 @@ input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(-
 </style>
 </head>
 <body>
-<header><div class="brand">ChatSpace <span style="color:white">Reels</span></div><nav><a href="/chat">← Back to Chat</a></nav></header>
+<header><div class="brand">ChatSpace <span style="color:white">Reels</span></div><nav><button type="button" class="ghost" id="forYouTab">For You</button> <button type="button" class="ghost" id="exploreTab">Explore</button> <a href="/chat">← Back to Chat</a></nav></header>
 <div class="layout">
 <section class="feed" id="feed"><div class="empty">Loading Reels…</div></section>
 <aside class="side">
@@ -36,6 +36,7 @@ input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(-
 <form id="publishForm">
 <div class="field"><label for="videoFile">Choose video (up to 50 MB)</label><input id="videoFile" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime"></div>
 <div class="field"><label for="videoUrl">Or paste a public video URL</label><input id="videoUrl" type="url" placeholder="https://example.com/video.mp4"></div>
+<div class="field"><label for="reelCategory">Category</label><select id="reelCategory" style="width:100%;padding:12px;border-radius:10px;background:#08121a;color:white;border:1px solid var(--line)"><option>Other</option><option>Comedy</option><option>Gaming</option><option>Sports</option><option>Music</option><option>Education</option><option>Pets</option><option>Food</option><option>Lifestyle</option></select></div>
 <div class="field"><label for="caption">Caption</label><textarea id="caption" maxlength="300" placeholder="Write a caption…"></textarea></div>
 <div class="field"><label><input id="rightsConfirmed" type="checkbox" style="width:auto"> I own this content or have permission to upload and share it.</label></div>
 <button type="submit" id="publishButton">Publish Reel</button>
@@ -55,7 +56,7 @@ input,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(-
 </div>
 <script>
 const feed=document.getElementById("feed"),statusBox=document.getElementById("status");
-let reels=[];
+let reels=[];let activeFeed="for-you";
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options,headers:options.body instanceof FormData?{}:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d;}
 function render(){
@@ -65,15 +66,15 @@ function render(){
  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{const v=entry.target;if(entry.isIntersecting&&entry.intersectionRatio>.7){videos.forEach(other=>{if(other!==v)other.pause();});v.play().catch(()=>{});if(!v.dataset.viewed){v.dataset.viewed="1";api("/api/reels/"+v.closest(".reel").dataset.id+"/view",{method:"POST",body:"{}"}).catch(()=>{});}}else v.pause();}),{root:feed,threshold:[.2,.7]});
  videos.forEach(v=>observer.observe(v));
 }
-async function load(){try{const me=await api("/api/auth/me");if((me.user?.username||"").toLowerCase()==="owner-deepanshu"){document.getElementById("ownerTools").hidden=false;document.getElementById("loadClaims").click();}const d=await api("/api/reels");reels=d.reels||[];render();}catch(e){feed.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
+async function load(){try{const me=await api("/api/auth/me");if((me.user?.username||"").toLowerCase()==="owner-deepanshu"){document.getElementById("ownerTools").hidden=false;document.getElementById("loadClaims").click();}const d=await api("/api/reels?feed="+activeFeed);reels=d.reels||[];render();}catch(e){feed.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
 document.getElementById("publishForm").addEventListener("submit",async e=>{
- e.preventDefault();const file=document.getElementById("videoFile").files[0],url=document.getElementById("videoUrl").value.trim(),caption=document.getElementById("caption").value,rightsConfirmed=document.getElementById("rightsConfirmed").checked;
+ e.preventDefault();const file=document.getElementById("videoFile").files[0],url=document.getElementById("videoUrl").value.trim(),caption=document.getElementById("caption").value,category=document.getElementById("reelCategory").value,rightsConfirmed=document.getElementById("rightsConfirmed").checked;
  const button=document.getElementById("publishButton"),progress=document.getElementById("uploadProgress"),bar=document.getElementById("uploadProgressBar");
  if(!file&&!url){statusBox.textContent="Choose a video or paste a video URL.";return;}if(!rightsConfirmed){statusBox.textContent="Please confirm that you own this content or have permission to use it.";return;}
  button.disabled=true;button.textContent="Publishing…";statusBox.textContent="";
  try{
-  if(file){const data=new FormData();data.append("video",file);data.append("caption",caption);data.append("rightsConfirmed","true");progress.hidden=false;bar.style.width="35%";await api("/api/reels/upload",{method:"POST",body:data});bar.style.width="100%";}
-  else await api("/api/reels",{method:"POST",body:JSON.stringify({videoUrl:url,caption,rightsConfirmed:true})});
+  if(file){const data=new FormData();data.append("video",file);data.append("caption",caption);data.append("category",category);data.append("rightsConfirmed","true");progress.hidden=false;bar.style.width="35%";await api("/api/reels/upload",{method:"POST",body:data});bar.style.width="100%";}
+  else await api("/api/reels",{method:"POST",body:JSON.stringify({videoUrl:url,caption,category,rightsConfirmed:true})});
   e.target.reset();statusBox.textContent="Your Reel was published!";await load();feed.scrollTo({top:0,behavior:"smooth"});
  }catch(err){statusBox.textContent=err.message;bar.style.width="0%";}
  finally{button.disabled=false;button.textContent="Publish Reel";setTimeout(()=>{progress.hidden=true;},700);}
@@ -83,6 +84,8 @@ feed.addEventListener("click",async e=>{const b=e.target.closest("button[data-ac
  if(action==="save"){const d=await api("/api/reels/"+id+"/save",{method:"POST",body:"{}"});const r=reels.find(x=>x.id==id);r.saved=d.saved;render();}
  if(action==="share"){const url=location.origin+"/reels#"+id;if(navigator.share)await navigator.share({title:"ChatSpace Reel",url});else{await navigator.clipboard.writeText(url);statusBox.textContent="Reel link copied.";}}
  if(action==="comment"){const text=prompt("Write your comment (max 500 characters):");if(text?.trim()){await api("/api/reels/"+id+"/comments",{method:"POST",body:JSON.stringify({text})});statusBox.textContent="Comment added.";}}
+ if(action==="copyright"){const claimantName=prompt("Your name:");if(!claimantName?.trim())return;const contact=prompt("Your contact email:");if(!contact?.trim())return;const workDescription=prompt("Describe your original work:");if(!workDescription?.trim())return;const details=prompt("Explain why this Reel uses your work without permission:");if(!details?.trim())return;const result=await api("/api/reels/"+id+"/copyright-report",{method:"POST",body:JSON.stringify({claimantName,contact,workDescription,details})});statusBox.textContent=result.message;}
+ if(action==="not-interested"){const result=await api("/api/reels/"+id+"/not-interested",{method:"POST",body:"{}"});statusBox.textContent=result.message;await load();}
  if(action==="report"){const kind=prompt("Report reason: enter COPYRIGHT if this uses your work without permission, or describe another issue.");if(kind?.trim().toUpperCase()==="COPYRIGHT"){const claimantName=prompt("Your name:");const contact=prompt("Your contact email:");const workDescription=prompt("Describe your original work:");const details=prompt("Explain why this Reel infringes your work:");if(claimantName&&contact&&workDescription&&details){const result=await api("/api/reels/"+id+"/copyright-report",{method:"POST",body:JSON.stringify({claimantName,contact,workDescription,details})});statusBox.textContent=result.message;}}else if(kind?.trim()){await api("/api/reels/"+id+"/report",{method:"POST",body:JSON.stringify({reason:kind})});statusBox.textContent="Report sent for review.";}}
  }catch(err){statusBox.textContent=err.message;}});
 
@@ -95,6 +98,8 @@ document.getElementById("loadClaims").addEventListener("click",async()=>{
 document.getElementById("copyrightQueue").addEventListener("click",async e=>{const b=e.target.closest("button[data-claim-action]");if(!b)return;try{await api("/api/owner/copyright-claims/"+b.dataset.claimId+"/review",{method:"POST",body:JSON.stringify({action:b.dataset.claimAction})});document.getElementById("loadClaims").click();statusBox.textContent="Copyright review updated.";}catch(err){statusBox.textContent=err.message;}});
 
 document.getElementById("setPromo").addEventListener("click",async()=>{try{const id=document.getElementById("promoReelId").value,amount=Number(document.getElementById("promoAmount").value);await api("/api/owner/reels/"+id+"/promotional-views",{method:"POST",body:JSON.stringify({amount})});statusBox.textContent="Promotional views updated.";await load();}catch(e){statusBox.textContent=e.message;}});
+document.getElementById("forYouTab").addEventListener("click",()=>{activeFeed="for-you";load();});
+document.getElementById("exploreTab").addEventListener("click",()=>{activeFeed="explore";load();});
 load();
 </script>
 </body></html>
