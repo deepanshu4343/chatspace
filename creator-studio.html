@@ -60,6 +60,27 @@ document.addEventListener("change",async e=>{
  try{await api("/api/creator-studio/reels/"+toggle.dataset.id+"/settings",{method:"POST",body:JSON.stringify({commentsEnabled:Boolean(video.comments_enabled),hideLikeCount:Boolean(video.hide_like_count)})});$("status").textContent="Reel settings saved.";}
  catch(err){video[key]=previous;toggle.checked=Boolean(previous);$("status").textContent=err.message;}
 });
+document.addEventListener("change",async e=>{
+ const toggle=e.target.closest("input[data-setting]");
+ if(!toggle)return;
+ const id=Number(toggle.dataset.id);
+ const video=studioData?.videos?.find(v=>v.id===id);
+ if(!video)return;
+ const previous=toggle.checked;
+ const settings={
+  commentsEnabled:toggle.dataset.setting==="commentsEnabled"?previous:Boolean(video.comments_enabled),
+  hideLikeCount:toggle.dataset.setting==="hideLikeCount"?previous:Boolean(video.hide_like_count)
+ };
+ toggle.disabled=true;
+ try{
+  await api("/api/creator-studio/reels/"+id+"/settings",{method:"POST",body:JSON.stringify(settings)});
+  $("status").textContent="Reel settings saved.";
+  await load();
+ }catch(err){
+  toggle.checked=!previous;
+  $("status").textContent=err.message;
+ }finally{toggle.disabled=false;}
+});
 document.addEventListener("click",async e=>{const delReel=e.target.closest("[data-delete-reel]");const delComment=e.target.closest("[data-delete-comment]");try{if(delReel){const id=delReel.dataset.deleteReel;if(!confirm("Remove this Reel from your public channel? This cannot be undone here."))return;await api("/api/creator-studio/reels/"+id,{method:"DELETE"});$("status").textContent="Reel removed from your channel.";await load();}if(delComment){const id=delComment.dataset.deleteComment;if(!confirm("Delete this comment from your Reel?"))return;await api("/api/creator-studio/comments/"+id,{method:"DELETE"});$("status").textContent="Comment deleted.";await load();}}catch(err){$("status").textContent=err.message;}});
 async function load(){try{const [data,me]=await Promise.all([api("/api/creator-studio/overview"),api("/api/auth/me")]);studioData=data;const name=me.user?.username||"Creator";$("creatorName").textContent="@"+name;$("settingsName").textContent="@"+name;$("avatar").textContent=name.slice(0,1).toUpperCase();render();}catch(e){$("status").textContent=e.message;}}
 load();
