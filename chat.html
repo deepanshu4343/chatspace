@@ -1772,6 +1772,7 @@ $("previewToggle").addEventListener("change", () => {
  }
  function openStory(index){const story=items[index];if(!story)return;const image=$("chatStoryImage"),visual=$("chatStoryDemoVisual"),inner=$("chatStoryViewerInner");if(story.demo){image.style.display="none";visual.style.display="flex";visual.style.background=story.background;$("chatStoryDemoEmoji").textContent=story.emoji;$("chatStoryDemoTitle").textContent=story.title;inner.style.background=story.background;$("chatStoryViewerCaption").textContent=story.caption+" · Demo story";}else{visual.style.display="none";image.style.display="block";image.src=story.imageUrl;inner.style.background="#05080e";$("chatStoryViewerCaption").textContent=story.caption||story.creator;request("/api/stories/"+story.id+"/view",{method:"POST"}).catch(()=>{});}viewer.classList.add("open");}
  function open(){overlay.classList.add("open");load();}
+ $("mobileNavStories")?.addEventListener("click",open);$("openChatStories")?.addEventListener("click",open);
  viewer.addEventListener("click",e=>{if(e.target===viewer)viewer.classList.remove("open");});
  $("chatStoryFile").addEventListener("change",()=>{const file=$("chatStoryFile").files?.[0],preview=$("chatStoryPreview");if(!file){preview.style.display="none";$("chatStoriesStatus").textContent="";return;}if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){preview.style.display="none";$("chatStoriesStatus").textContent="Choose a JPG, PNG, WEBP or GIF image.";return;}preview.src=URL.createObjectURL(file);preview.style.display="block";$("chatStoriesStatus").textContent=file.name+" · Ready to share";});
  $("chatStoryForm").addEventListener("submit",async e=>{e.preventDefault();const file=$("chatStoryFile").files?.[0];if(!file){$("chatStoriesStatus").textContent="Choose a photo first.";return;}if(file.size>10*1024*1024){$("chatStoriesStatus").textContent="Photo must be 10 MB or smaller.";return;}const button=$("chatStorySubmit");button.disabled=true;button.textContent="Uploading…";$("chatStoriesStatus").textContent="Uploading your story…";const form=new FormData();form.append("image",file);form.append("caption",$("chatStoryCaption").value);try{const data=await request("/api/stories/upload",{method:"POST",body:form});$("chatStoriesStatus").textContent=data.message||"Story published!";$("chatStoryForm").reset();$("chatStoryPreview").style.display="none";await load();}catch(error){$("chatStoriesStatus").textContent="Upload failed: "+error.message;}finally{button.disabled=false;button.textContent="＋ Share story";}});
@@ -1816,8 +1817,6 @@ start();
      if(!(data.stories||[]).length){const msg=document.createElement("span");msg.textContent="No stories yet — share your first one!";list.append(msg);}
    }catch(error){list.textContent=error.message;}
  };
- byId("mobileNavStories")?.addEventListener("click",openStories);
- byId("openChatStories")?.addEventListener("click",openStories);
  byId("closeChatStories")?.addEventListener("click",()=>overlay?.classList.remove("open"));
  byId("closeChatStoryViewer")?.addEventListener("click",()=>byId("chatStoryViewer")?.classList.remove("open"));
  byId("mobileNavCamera")?.addEventListener("click",()=>byId("openCameraStudio")?.click());
