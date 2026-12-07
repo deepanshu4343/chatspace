@@ -388,6 +388,16 @@ const storyImageUpload = multer({
 
 db.exec("CREATE TABLE IF NOT EXISTS stories (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, image_url TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS stories_expiry_idx ON stories(expires_at DESC); CREATE TABLE IF NOT EXISTS story_views (story_id INTEGER NOT NULL, user_id INTEGER NOT NULL, viewed_at INTEGER NOT NULL, PRIMARY KEY(story_id,user_id));");
 
+router.get("/api/stories/status", requireAuth, (req, res) => {
+  const uploadReady = [process.env.CLOUDINARY_CLOUD_NAME, process.env.CLOUDINARY_API_KEY, process.env.CLOUDINARY_API_SECRET]
+    .every(value => typeof value === "string" && value.trim());
+  res.json({
+    uploadReady,
+    maxFileBytes: 10 * 1024 * 1024,
+    message: uploadReady ? "Photo uploads are ready." : "Photo uploads need Cloudinary Cloud Name, API Key and API Secret in Render."
+  });
+});
+
 router.get("/api/stories", requireAuth, (req, res) => {
   const now = Date.now();
   const stories = db.prepare("SELECT s.id, s.user_id AS creatorId, s.image_url AS imageUrl, s.caption, s.created_at AS createdAt, s.expires_at AS expiresAt, u.username AS creator, (SELECT COUNT(*) FROM story_views v WHERE v.story_id = s.id) AS views, EXISTS(SELECT 1 FROM story_views v WHERE v.story_id = s.id AND v.user_id = ?) AS viewed FROM stories s JOIN users u ON u.id = s.user_id WHERE s.expires_at > ? ORDER BY s.created_at DESC LIMIT 200").all(req.session.user.id, now);
@@ -410,8 +420,15 @@ router.post("/api/stories/upload", requireAuth, (req, res) => {
       const result = db.prepare("INSERT INTO stories (user_id,image_url,caption,created_at,expires_at) VALUES (?,?,?,?,?)").run(req.session.user.id, uploaded.secure_url, caption, now, now + 24 * 60 * 60 * 1000);
       res.status(201).json({ message: "Your story is live for 24 hours!", id: result.lastInsertRowid });
     } catch (error) {
-      console.error("Story upload error:", error.message);
-      res.status(502).json({ error: "Story upload failed. Check Cloudinary and try again." });
+      console.error("Story upload error:", error.message, "Cloudinary status:", error.http_code || error.statusCode || "unknown");
+      const code = Number(error.http_code || error.statusCode || 0);
+      if (code === 401 || code === 403) {
+        return res.status(502).json({ error: "Cloudinary rejected the credentials. Check CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in Render." });
+      }
+      if (code === 400) {
+        return res.status(502).json({ error: "Cloudinary could not process this image. Try a JPG or PNG under 10 MB." });
+      }
+      res.status(502).json({ error: "Cloudinary upload failed. Check the Cloudinary account and Render logs, then try again." });
     } finally {
       if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
     }
