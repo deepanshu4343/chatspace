@@ -427,6 +427,27 @@ main{padding-bottom:82px}
  aside{padding-bottom:76px}
  main{padding-bottom:76px}
 }
+
+/* Friends directory */
+#friendsDirectory{display:none;position:fixed;inset:0;z-index:1200;background:#050b13f2;backdrop-filter:blur(14px);padding:20px;overflow:auto;color:var(--text)}
+#friendsDirectory.open{display:flex;justify-content:center;align-items:flex-start}
+.friends-shell{width:min(100%,760px);margin:4vh auto;background:#0d1928;border:1px solid #2b4053;border-radius:24px;padding:22px;box-shadow:0 28px 90px #000b}
+.friends-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:8px}
+.friends-head h2{margin:0;font-size:25px}
+.friends-subtitle{color:#91a4b5;margin:5px 0 18px;font-size:13px}
+#friendsSearch{width:100%;padding:14px 16px;border:1px solid #2b4053;border-radius:13px;background:#081321;color:#edf5fb;outline:none}
+#friendsSearch:focus{border-color:#4de2c1;box-shadow:0 0 0 3px #4de2c122}
+#friendsResults{display:grid;gap:9px;margin-top:16px}
+.friend-result{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid #203348;border-radius:15px;background:#101f2e}
+.friend-result .avatar{width:44px;height:44px}
+.friend-result-info{min-width:0;flex:1}
+.friend-result-name{font-weight:800;overflow-wrap:anywhere}
+.friend-result-handle{font-size:12px;color:#91a4b5;margin-top:4px}
+.friend-result button,.friends-close{border:1px solid #315066;border-radius:10px;padding:9px 13px;background:#173044;color:#eaf7f8;font-weight:700}
+.friend-result button.primary{background:linear-gradient(135deg,#4de2c1,#29b99d);color:#05251f;border:0}
+.friends-empty{padding:25px;text-align:center;color:#91a4b5;border:1px dashed #31485d;border-radius:14px}
+@media(max-width:600px){#friendsDirectory{padding:10px}.friends-shell{margin:2vh auto;padding:16px;border-radius:18px}.friend-result{padding:10px}.friend-result button{padding:9px 10px}}
+
 </style>
 <style>
 /* Stories are an in-app ChatSpace layer, not a separate-looking website. */
@@ -581,6 +602,16 @@ header{background:#202c33;border-bottom:1px solid #26343b;min-height:68px}
   </nav>
 </div>
 
+
+<!-- FRIENDS DIRECTORY -->
+<section id="friendsDirectory" aria-label="Find ChatSpace friends">
+  <div class="friends-shell">
+    <div class="friends-head"><h2>Find friends</h2><button type="button" class="friends-close" id="closeFriendsDirectory">✕ Close</button></div>
+    <p class="friends-subtitle">Search ChatSpace usernames, add people, and start private chats.</p>
+    <input id="friendsSearch" type="search" autocomplete="off" placeholder="Search by ChatSpace username…">
+    <div id="friendsResults" aria-live="polite"><div class="friends-empty">Loading people…</div></div>
+  </div>
+</section>
 <!-- SETTINGS -->
 <div class="settings-overlay" id="settingsOverlay">
   <div class="settings-panel">
@@ -1038,16 +1069,52 @@ async function toggleChatLock(contact) {
   }catch(error){showToast(error.message);}
 }
 
-async function addNewContact() {
-  const username=prompt("Enter the exact ChatSpace username to add:");if(!username||!username.trim())return;
-  try{
-    const response=await fetch("/api/chat/contacts",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:username.trim()})});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not add contact.");
-    await loadMyContacts();showToast(data.contact.username+" added to your contacts.");openPrivateChat(data.contact.username);
-  }catch(error){showToast(error.message);}
+function renderFriendsDirectory(){
+  const results=$("friendsResults"),query=($("friendsSearch")?.value||"").trim().toLowerCase();
+  if(!results)return;
+  const people=allUsers.filter(user=>user.id!==currentUser?.id&&String(user.username||"").toLowerCase().includes(query));
+  if(!people.length){results.innerHTML='<div class="friends-empty">No users found. Check the username and try again.</div>';return;}
+  results.replaceChildren();
+  people.slice(0,100).forEach(user=>{
+    const alreadyAdded=myContacts.some(contact=>String(contact.id)===String(user.id)||String(contact.username).toLowerCase()===String(user.username).toLowerCase());
+    const row=document.createElement("div");row.className="friend-result";
+    const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=avatarLetter(user.username);
+    const info=document.createElement("div");info.className="friend-result-info";
+    const name=document.createElement("div");name.className="friend-result-name";name.textContent=user.username;
+    const handle=document.createElement("div");handle.className="friend-result-handle";handle.textContent="@"+user.username;
+    info.append(name,handle);
+    const action=document.createElement("button");action.type="button";action.className=alreadyAdded?"":"primary";action.textContent=alreadyAdded?"Open chat":"＋ Add";
+    action.addEventListener("click",()=>alreadyAdded?(closeFriendsDirectory(),openPrivateChat(user.username)):addDirectoryFriend(user.username,action));
+    row.append(avatar,info,action);results.append(row);
+  });
 }
-
-$("newChatButton")?.addEventListener("click",addNewContact);
+async function addDirectoryFriend(username,button){
+  if(button)button.disabled=true;
+  try{
+    const response=await fetch("/api/chat/contacts",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({username})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not add this person.");
+    await loadMyContacts();renderFriendsDirectory();showToast("@"+data.contact.username+" added to your friends.");
+    closeFriendsDirectory();openPrivateChat(data.contact.username);
+  }catch(error){showToast(error.message);if(button)button.disabled=false;}
+}
+function openFriendsDirectory(){
+  $("app")?.classList.remove("chat-open");
+  document.querySelectorAll(".mobile-app-nav button").forEach(button=>button.classList.remove("active"));
+  $("mobileNavFriends")?.classList.add("active");
+  $("friendsDirectory")?.classList.add("open");
+  $("friendsSearch")?.focus();
+  renderFriendsDirectory();
+}
+function closeFriendsDirectory(){
+  $("friendsDirectory")?.classList.remove("open");
+  $("mobileNavFriends")?.classList.remove("active");
+}
+$("newChatButton")?.addEventListener("click",openFriendsDirectory);
+$("mobileNavFriends")?.addEventListener("click",openFriendsDirectory);
+$("closeFriendsDirectory")?.addEventListener("click",closeFriendsDirectory);
+$("friendsSearch")?.addEventListener("input",renderFriendsDirectory);
+$("friendsDirectory")?.addEventListener("click",event=>{if(event.target===$("friendsDirectory"))closeFriendsDirectory();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape")closeFriendsDirectory();});
 document.querySelectorAll("[data-chat-filter]").forEach(button=>button.addEventListener("click",()=>{
   contactFilter=button.dataset.chatFilter;
   document.querySelectorAll("[data-chat-filter]").forEach(item=>item.classList.toggle("active",item===button));
@@ -1759,16 +1826,7 @@ start();
  byId("closeChatStories")?.addEventListener("click",()=>overlay?.classList.remove("open"));
  byId("closeChatStoryViewer")?.addEventListener("click",()=>byId("chatStoryViewer")?.classList.remove("open"));
  byId("mobileNavCamera")?.addEventListener("click",()=>byId("openCameraStudio")?.click());
- byId("mobileNavFriends")?.addEventListener("click",()=>{
-   app?.classList.remove("chat-open");
-   document.querySelectorAll(".mobile-app-nav button").forEach(button=>button.classList.remove("active"));
-   byId("mobileNavFriends")?.classList.add("active");
-   const contacts=byId("contacts");
-   contacts?.scrollIntoView({behavior:"smooth",block:"center"});
-   byId("search")?.focus({preventScroll:true});
-   const heading=contacts?.closest("aside");
-   if(heading){heading.style.outline="2px solid #25d5b2";setTimeout(()=>heading.style.outline="",1200);}
- });
+ byId("mobileNavFriends")?.addEventListener("click",()=>openFriendsDirectory());
  byId("mobileNavChats")?.addEventListener("click",()=>{
    app?.classList.remove("chat-open");
    document.querySelectorAll(".mobile-app-nav button").forEach(button=>button.classList.remove("active"));
