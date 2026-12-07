@@ -114,7 +114,13 @@ let reels=[];let activeFeed="for-you";
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options,headers:options.body instanceof FormData?{}:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d;}
 function render(){
- if(!reels.length){const message=activeFeed==="following"?"Follow creators to see their videos here.":activeFeed==="saved"?"Save videos to find them here later.":"Publish the first video to start watching.";feed.innerHTML='<div class="empty"><h2>No videos yet</h2>'+message+'</div>';return;}
+ if(!reels.length){
+  if(activeFeed==="following"||activeFeed==="saved"){const message=activeFeed==="following"?"Follow creators to see their videos here.":"Save videos to find them here later.";feed.innerHTML='<div class="empty"><h2>No videos yet</h2>'+message+'</div>';return;}
+  const demos=[{title:"Nature in motion",category:"Nature",emoji:"🌼",url:"https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"},{title:"Animation showcase",category:"Animation",emoji:"🎬",url:"https://media.w3.org/2010/05/sintel/trailer.mp4"},{title:"Big Buck Bunny · sample",category:"Animation",emoji:"🐰",url:"https://media.w3.org/2010/05/bunny/trailer.mp4"}];
+  const q=(document.getElementById("reelSearch")?.value||"").trim().toLowerCase();const shown=demos.filter(d=>!q||(d.title+" "+d.category).toLowerCase().includes(q));
+  feed.innerHTML=shown.length?shown.map(d=>'<article class="reel demo-reel"><video src="'+d.url+'" controls playsinline preload="metadata"></video><div class="overlay"><div class="caption"><div class="creator">ChatSpace Demo · Sample</div><div>'+d.emoji+' '+d.title+'</div><div class="stats">Example video · No real views or likes</div></div></div><div class="actions"><span style="color:#25d5b2;font-size:12px;font-weight:700">DEMO CONTENT</span></div></article>').join(""):'<div class="empty"><h2>No demo clips match</h2>Try another search.</div>';
+  return;
+ }
  const q=(document.getElementById("reelSearch")?.value||"").trim().toLowerCase();
  const shown=reels.filter(r=>!q||String(r.caption||"").toLowerCase().includes(q)||String(r.creator||"").toLowerCase().includes(q)||String(r.category||"").toLowerCase().includes(q));
  if(!shown.length){feed.innerHTML='<div class="empty"><h2>No results found</h2>Try another search.</div>';return;}
