@@ -39,7 +39,7 @@ app.get("/chat", requireAuth, (req, res) => {
 });
 
 app.get("/stories", requireAuth, (req, res) => {
-  res.sendFile(path.join(__dirname, "stories.html"));
+  res.redirect("/chat#stories");
 });
 
 app.get("/reels", requireAuth, (req, res) => {
