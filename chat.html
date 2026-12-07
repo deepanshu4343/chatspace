@@ -1802,5 +1802,65 @@ $("previewToggle").addEventListener("change", () => {
 
 start();
 </script>
+
+<script>
+/* Independent navigation safety-net: keeps the app buttons usable if another feature script fails. */
+(() => {
+ const byId=id=>document.getElementById(id);
+ const app=byId("app");
+ const overlay=byId("chatStoriesOverlay");
+ const openStories=async()=>{
+   if(!overlay)return;
+   overlay.classList.add("open");
+   const list=byId("chatStoriesList");
+   if(!list)return;
+   try{
+     const response=await fetch("/api/stories",{credentials:"same-origin"});
+     const data=await response.json();
+     if(!response.ok)throw new Error(data.error||"Stories couldn't load.");
+     list.replaceChildren();
+     const add=document.createElement("button");add.type="button";add.className="story-chip";
+     add.innerHTML='<span class="story-ring" style="display:grid;place-items:center;font-size:30px">＋</span><strong>Your story</strong>';
+     add.addEventListener("click",()=>byId("chatStoryFile")?.click());list.append(add);
+     (data.stories||[]).forEach(story=>{
+       const b=document.createElement("button");b.type="button";b.className="story-chip";
+       const ring=document.createElement("span");ring.className="story-ring"+(story.viewed?" seen":"");
+       const img=document.createElement("img");img.src=story.imageUrl;img.alt="";ring.append(img);
+       const name=document.createElement("strong");name.textContent=story.creator;b.append(ring,name);
+       b.addEventListener("click",()=>{
+         byId("chatStoryImage").src=story.imageUrl;
+         byId("chatStoryViewerCaption").textContent=story.caption||story.creator;
+         byId("chatStoryViewer").classList.add("open");
+         fetch("/api/stories/"+story.id+"/view",{method:"POST",credentials:"same-origin"}).catch(()=>{});
+       });list.append(b);
+     });
+     if(!(data.stories||[]).length){const msg=document.createElement("span");msg.textContent="No stories yet — share your first one!";list.append(msg);}
+   }catch(error){list.textContent=error.message;}
+ };
+ byId("mobileNavStories")?.addEventListener("click",openStories);
+ byId("openChatStories")?.addEventListener("click",openStories);
+ byId("closeChatStories")?.addEventListener("click",()=>overlay?.classList.remove("open"));
+ byId("closeChatStoryViewer")?.addEventListener("click",()=>byId("chatStoryViewer")?.classList.remove("open"));
+ byId("mobileNavCamera")?.addEventListener("click",()=>byId("openCameraStudio")?.click());
+ byId("mobileNavFriends")?.addEventListener("click",()=>{
+   app?.classList.remove("chat-open");
+   byId("mobileNavFriends")?.classList.add("active");
+   byId("mobileNavChats")?.classList.remove("active");
+   byId("search")?.focus();
+ });
+ byId("mobileNavChats")?.addEventListener("click",()=>{
+   app?.classList.remove("chat-open");
+   byId("mobileNavChats")?.classList.add("active");
+   byId("mobileNavFriends")?.classList.remove("active");
+ });
+ byId("mobileNavProfile")?.addEventListener("click",()=>byId("settingsButton")?.click());
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"){overlay?.classList.remove("open");byId("chatStoryViewer")?.classList.remove("open");}});
+ // Restore the account label even if the main chat script encountered a feature error.
+ fetch("/api/auth/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(data=>{
+   if(data?.user){if(byId("myName"))byId("myName").textContent=data.user.username;if(byId("myAvatar"))byId("myAvatar").textContent=(data.user.username||"?").charAt(0).toUpperCase();}
+ }).catch(()=>{});
+})();
+</script>
+
 </body>
 </html>
