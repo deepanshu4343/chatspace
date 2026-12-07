@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>Stories & Discover • ChatSpace</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#101a29;--line:#24364a;--text:#eef6fb;--muted:#9aabba;--mint:#4de2c1;--blue:#5b9dff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% 0%,#163448 0,transparent 38%),var(--bg);color:var(--text);font-family:Inter,system-ui,Segoe UI,sans-serif}
+button,input{font:inherit}button{cursor:pointer}.shell{max-width:1120px;margin:auto;padding:22px 20px 70px}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:26px}.brand{font-size:25px;font-weight:900;letter-spacing:-1px}.brand span{color:var(--mint)}.top a{color:var(--muted);text-decoration:none;margin-left:auto}.top a:hover{color:var(--mint)}
+h1{font-size:clamp(28px,5vw,42px);margin:8px 0}.sub{color:var(--muted);margin:0 0 24px}
+.tabs{display:flex;gap:8px;margin:22px 0}.tab{border:1px solid var(--line);background:#101b2a;color:var(--muted);padding:10px 17px;border-radius:999px;font-weight:750}.tab.active{background:var(--mint);border-color:var(--mint);color:#06231e}
+.panel{background:#0f1928d9;border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 18px 50px #0003}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.section-head h2{font-size:20px;margin:0}.hint{font-size:12px;color:var(--muted)}
+.stories{display:flex;gap:15px;overflow-x:auto;padding:5px 2px 14px}.story{flex:0 0 104px;text-align:center;color:var(--text);background:none;border:0;padding:0}.ring{width:82px;height:82px;border-radius:50%;padding:3px;margin:0 auto 8px;background:linear-gradient(135deg,#9b4dff,#ff4fbd,#ffca52);display:grid;place-items:center}.ring.seen{background:#536273}.ring img{width:100%;height:100%;object-fit:cover;border:3px solid #101a29;border-radius:50%}.story strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.story small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.add .ring{background:linear-gradient(135deg,var(--mint),var(--blue));font-size:32px;color:#071c20}
+.primary{border:0;background:linear-gradient(135deg,var(--mint),#5bb9ed);color:#06201d;padding:11px 17px;border-radius:12px;font-weight:850}.primary:hover{filter:brightness(1.08)}.ghost{border:1px solid var(--line);background:#142236;color:var(--text);padding:10px 14px;border-radius:11px}
+.discover-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:15px}.reel-card{background:#0a111d;border:1px solid var(--line);border-radius:16px;overflow:hidden}.reel-card video{width:100%;aspect-ratio:9/13;object-fit:cover;background:#03070c}.reel-card div{padding:12px}.reel-card strong{display:block}.reel-card p{color:var(--muted);font-size:13px;margin:6px 0 0;overflow-wrap:anywhere}
+.empty{color:var(--muted);padding:28px 8px;text-align:center}.hidden{display:none!important}
+.modal{position:fixed;inset:0;background:#000d;z-index:10;display:none;align-items:center;justify-content:center;padding:15px}.modal.open{display:flex}.viewer{position:relative;width:min(440px,100%);height:min(780px,90dvh);background:#05080e;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center}.viewer img{width:100%;height:100%;object-fit:contain}.viewer-top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;z-index:2}.viewer-top button{border:0;background:#0009;color:#fff;padding:9px 12px;border-radius:10px}.viewer-caption{position:absolute;bottom:18px;left:16px;right:16px;background:#0008;padding:12px;border-radius:12px}.upload-box{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}.upload-box input[type=file]{max-width:100%;color:var(--muted)}.caption{flex:1;min-width:180px;background:#0a1422;border:1px solid var(--line);color:var(--text);padding:11px;border-radius:10px}.status{min-height:20px;color:var(--mint);font-size:13px;margin-top:10px}
+@media(max-width:600px){.shell{padding:15px 12px 50px}.panel{padding:15px;border-radius:17px}.top{margin-bottom:20px}.discover-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.reel-card video{aspect-ratio:3/4}.story{flex-basis:88px}.ring{width:72px;height:72px}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="top"><div class="brand">Chat<span>Space</span></div><a href="/chat">← Back to Chat</a></div>
+  <h1>Stories & Discover</h1><p class="sub">Share a moment. Explore what creators are posting.</p>
+  <div class="tabs"><button class="tab active" data-tab="stories">Stories</button><button class="tab" data-tab="discover">Discover</button></div>
+  <section id="storiesPanel" class="panel">
+    <div class="section-head"><h2>Friends & community</h2><span class="hint">Stories disappear after 24 hours</span></div>
+    <div id="storiesList" class="stories"><div class="empty">Loading stories…</div></div>
+    <div class="section-head" style="margin-top:10px"><h2>Share a story</h2><span class="hint">JPG · PNG · WEBP · GIF · up to 10 MB</span></div>
+    <form id="storyForm">
+      <div class="upload-box"><input id="storyImage" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required><input id="storyCaption" class="caption" maxlength="180" placeholder="Add a caption (optional)"><button class="primary" id="publishStory" type="submit">＋ Share story</button></div>
+      <div id="storyStatus" class="status" role="status"></div>
+    </form>
+  </section>
+  <section id="discoverPanel" class="panel hidden">
+    <div class="section-head"><h2>Explore Reels</h2><a class="hint" href="/reels">Open full Reels →</a></div>
+    <div id="discoverGrid" class="discover-grid"><div class="empty">Loading Discover…</div></div>
+  </section>
+</div>
+<div class="modal" id="storyModal" role="dialog" aria-modal="true" aria-label="Story viewer">
+  <div class="viewer"><div class="viewer-top"><button id="storyOwner"></button><button id="closeViewer">✕ Close</button></div><img id="viewerImage" alt="Story"><div class="viewer-caption" id="viewerCaption"></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let stories=[],activeStoryIndex=0;
+async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",...options});const data=await response.json().catch(()=>({}));if(response.status===401){location.href="/";throw new Error("Please log in again.");}if(!response.ok)throw new Error(data.error||"Something went wrong.");return data;}
+function timeLeft(expires){const mins=Math.max(0,Math.floor((expires-Date.now())/60000));return mins>=60?Math.floor(mins/60)+"h left":mins+"m left";}
+function openStory(index){activeStoryIndex=index;const s=stories[index];if(!s)return;$("viewerImage").src=s.imageUrl;$("storyOwner").textContent=s.creator;$("viewerCaption").textContent=s.caption||" ";$("storyModal").classList.add("open");api("/api/stories/"+s.id+"/view",{method:"POST"}).catch(()=>{});s.viewed=true;}
+function renderStories(){const host=$("storiesList");host.replaceChildren();const add=document.createElement("button");add.className="story add";add.type="button";add.innerHTML='<span class="ring">＋</span><strong>Your story</strong><small>Share a photo</small>';add.addEventListener("click",()=>$("storyImage").click());host.append(add);if(!stories.length){const e=document.createElement("div");e.className="empty";e.textContent="No active stories yet. Be the first to share one!";host.append(e);return;}stories.forEach((s,i)=>{const b=document.createElement("button");b.className="story";b.type="button";const ring=document.createElement("span");ring.className="ring"+(s.viewed?" seen":"");const img=document.createElement("img");img.src=s.imageUrl;img.alt="";ring.append(img);const name=document.createElement("strong");name.textContent=s.creator;const small=document.createElement("small");small.textContent=timeLeft(s.expiresAt);b.append(ring,name,small);b.addEventListener("click",()=>openStory(i));host.append(b);});}
+async function loadStories(){try{const data=await api("/api/stories");stories=data.stories||[];renderStories();}catch(e){$("storiesList").textContent=e.message;}}
+async function loadDiscover(){try{const data=await api("/api/reels?feed=explore");const host=$("discoverGrid");host.replaceChildren();const reels=data.reels||[];if(!reels.length){host.innerHTML='<div class="empty">No public Reels yet. Visit Reels to publish the first one.</div>';return;}reels.forEach(r=>{const card=document.createElement("article");card.className="reel-card";const video=document.createElement("video");video.src=r.videoUrl;video.muted=true;video.playsInline=true;video.preload="metadata";video.controls=true;const body=document.createElement("div");const title=document.createElement("strong");title.textContent="@"+r.creator;const caption=document.createElement("p");caption.textContent=r.caption||r.category||"A ChatSpace Reel";body.append(title,caption);card.append(video,body);host.append(card);});}catch(e){$("discoverGrid").textContent=e.message;}}
+$("storyForm").addEventListener("submit",async e=>{e.preventDefault();const file=$("storyImage").files[0];if(!file)return;const button=$("publishStory");button.disabled=true;button.textContent="Uploading…";$("storyStatus").textContent="Uploading your photo securely…";const form=new FormData();form.append("image",file);form.append("caption",$("storyCaption").value);try{const result=await api("/api/stories/upload",{method:"POST",body:form});$("storyStatus").textContent=result.message;$("storyForm").reset();await loadStories();}catch(error){$("storyStatus").textContent=error.message;}finally{button.disabled=false;button.textContent="＋ Share story";}});
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===button));$("storiesPanel").classList.toggle("hidden",button.dataset.tab!=="stories");$("discoverPanel").classList.toggle("hidden",button.dataset.tab!=="discover");if(button.dataset.tab==="discover")loadDiscover();}));
+$("closeViewer").addEventListener("click",()=>$("storyModal").classList.remove("open"));$("storyModal").addEventListener("click",e=>{if(e.target===$("storyModal"))$("storyModal").classList.remove("open");});document.addEventListener("keydown",e=>{if(e.key==="Escape")$("storyModal").classList.remove("open");});
+loadStories();
+</script>
+</body></html>
