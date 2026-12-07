@@ -370,4 +370,70 @@ router.post("/api/owner/reels/:id/promotional-views", requireAuth, (req, res) =>
   res.json({ promotionalViews: amount, message: "Promotional views updated. They remain separate from real views." });
 });
 
+
+// CHATSPACE STORIES — photo stories expire automatically after 24 hours.
+const storyImageUpload = multer({
+  storage: multer.diskStorage({
+    destination: os.tmpdir(),
+    filename: (req, file, cb) => cb(null, "chatspace-story-" + crypto.randomBytes(16).toString("hex") + path.extname(file.originalname).slice(0, 10))
+  }),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.mimetype)) {
+      return cb(new Error("Choose a JPG, PNG, WEBP or GIF image."));
+    }
+    cb(null, true);
+  }
+});
+
+db.exec("CREATE TABLE IF NOT EXISTS stories (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, image_url TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS stories_expiry_idx ON stories(expires_at DESC); CREATE TABLE IF NOT EXISTS story_views (story_id INTEGER NOT NULL, user_id INTEGER NOT NULL, viewed_at INTEGER NOT NULL, PRIMARY KEY(story_id,user_id));");
+
+router.get("/api/stories", requireAuth, (req, res) => {
+  const now = Date.now();
+  const stories = db.prepare("SELECT s.id, s.user_id AS creatorId, s.image_url AS imageUrl, s.caption, s.created_at AS createdAt, s.expires_at AS expiresAt, u.username AS creator, (SELECT COUNT(*) FROM story_views v WHERE v.story_id = s.id) AS views, EXISTS(SELECT 1 FROM story_views v WHERE v.story_id = s.id AND v.user_id = ?) AS viewed FROM stories s JOIN users u ON u.id = s.user_id WHERE s.expires_at > ? ORDER BY s.created_at DESC LIMIT 200").all(req.session.user.id, now);
+  res.json({ stories });
+});
+
+router.post("/api/stories/upload", requireAuth, (req, res) => {
+  if (![process.env.CLOUDINARY_CLOUD_NAME, process.env.CLOUDINARY_API_KEY, process.env.CLOUDINARY_API_SECRET].every(value => typeof value === "string" && value.trim())) {
+    return res.status(503).json({ error: "Photo uploads are not configured. Check Cloudinary settings in Render." });
+  }
+  storyImageUpload.single("image")(req, res, async err => {
+    if (err) return res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "Story image must be 10 MB or smaller." : err.message });
+    if (!req.file) return res.status(400).json({ error: "Choose an image first." });
+    cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET });
+    try {
+      const uploaded = await cloudinary.uploader.upload(req.file.path, { folder: "chatspace/stories", resource_type: "image" });
+      if (!uploaded?.secure_url) throw new Error("Cloudinary did not return an image URL.");
+      const now = Date.now();
+      const caption = typeof req.body.caption === "string" ? req.body.caption.trim().slice(0, 180) : "";
+      const result = db.prepare("INSERT INTO stories (user_id,image_url,caption,created_at,expires_at) VALUES (?,?,?,?,?)").run(req.session.user.id, uploaded.secure_url, caption, now, now + 24 * 60 * 60 * 1000);
+      res.status(201).json({ message: "Your story is live for 24 hours!", id: result.lastInsertRowid });
+    } catch (error) {
+      console.error("Story upload error:", error.message);
+      res.status(502).json({ error: "Story upload failed. Check Cloudinary and try again." });
+    } finally {
+      if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
+    }
+  });
+});
+
+router.post("/api/stories/:id/view", requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid story." });
+  const story = db.prepare("SELECT id FROM stories WHERE id = ? AND expires_at > ?").get(id, Date.now());
+  if (!story) return res.status(404).json({ error: "This story has expired." });
+  db.prepare("INSERT INTO story_views (story_id,user_id,viewed_at) VALUES (?,?,?) ON CONFLICT(story_id,user_id) DO UPDATE SET viewed_at=excluded.viewed_at").run(id, req.session.user.id, Date.now());
+  res.json({ message: "Story viewed." });
+});
+
+router.delete("/api/stories/:id", requireAuth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid story." });
+  const result = db.prepare("DELETE FROM stories WHERE id = ? AND user_id = ?").run(id, req.session.user.id);
+  if (!result.changes) return res.status(404).json({ error: "Your story was not found." });
+  db.prepare("DELETE FROM story_views WHERE story_id = ?").run(id);
+  res.json({ message: "Story deleted." });
+});
+
 module.exports = router;
