@@ -290,40 +290,20 @@ router.get("/users", (req, res) => {
   }
   try {
     const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 40) : "";
-    let users;
-    if (query) {
-      const escaped = query.replace(/[\\%_]/g, "\\router.get("/users", (req, res) => {
-  if (!req.session.user?.id) {
-    return res.status(401).json({ error: "Please log in." });
-  }
-  try {
-    const users = db.prepare(`
-      SELECT id, username
-      FROM users
-      ORDER BY username COLLATE NOCASE
-      LIMIT 500
-    `).all();
-    res.json({ users });
-  } catch (error) {
-    console.error("Friend directory error:", error.message);
-    res.status(500).json({ error: "Could not load friends." });
-  }
-});");
-      users = db.prepare(`
-        SELECT id, username
-        FROM users
-        WHERE username LIKE ? ESCAPE '\\'
-        ORDER BY username COLLATE NOCASE
-        LIMIT 100
-      `).all("%" + escaped + "%");
-    } else {
-      users = db.prepare(`
-        SELECT id, username
-        FROM users
-        ORDER BY username COLLATE NOCASE
-        LIMIT 100
-      `).all();
-    }
+    const users = query
+      ? db.prepare(`
+          SELECT id, username
+          FROM users
+          WHERE username LIKE ? COLLATE NOCASE
+          ORDER BY username COLLATE NOCASE
+          LIMIT 100
+        `).all("%" + query + "%")
+      : db.prepare(`
+          SELECT id, username
+          FROM users
+          ORDER BY username COLLATE NOCASE
+          LIMIT 100
+        `).all();
     res.json({ users });
   } catch (error) {
     console.error("Friend directory error:", error.message);
@@ -331,7 +311,6 @@ router.get("/users", (req, res) => {
   }
 });
 
-// --------------------------------------------------
 // CURRENT USER
 // --------------------------------------------------
 
