@@ -209,6 +209,10 @@ app.patch("/api/chat/contacts/:id", requireAuth, (req, res) => {
   const assignments = updates.map(key => key + " = ?").join(", ");
   db.prepare(`UPDATE user_contacts SET ${assignments} WHERE owner_id = ? AND contact_id = ?`)
     .run(...values, req.session.user.id, contactId);
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, "locked") && !req.body.locked) {
+    db.prepare("DELETE FROM chat_lock_pins WHERE owner_id = ? AND contact_id = ?")
+      .run(req.session.user.id, contactId);
+  }
   res.json({ message: "Chat settings saved." });
 });
 
