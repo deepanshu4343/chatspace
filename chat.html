@@ -1776,6 +1776,7 @@ $("previewToggle").addEventListener("change", () => {
  viewer.addEventListener("click",e=>{if(e.target===viewer)viewer.classList.remove("open");});
  $("chatStoryForm").addEventListener("submit",async e=>{e.preventDefault();const file=$("chatStoryFile").files?.[0];if(!file)return;const button=$("chatStorySubmit");button.disabled=true;button.textContent="Uploading…";$("chatStoriesStatus").textContent="Uploading your story…";const form=new FormData();form.append("image",file);form.append("caption",$("chatStoryCaption").value);try{const data=await request("/api/stories/upload",{method:"POST",body:form});$("chatStoriesStatus").textContent=data.message;$("chatStoryForm").reset();await load();}catch(error){$("chatStoriesStatus").textContent=error.message;}finally{button.disabled=false;button.textContent="＋ Share story";}});
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){viewer.classList.remove("open");close();}});
+ if(location.hash==="#stories")open();
 })();
 
 start();
