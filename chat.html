@@ -455,6 +455,40 @@ main{padding-bottom:82px}
 #chatStoriesOverlay .story-viewer-close{position:absolute;top:12px;right:12px;z-index:2;border:0;border-radius:10px;padding:9px 12px;background:#0009;color:white}
 #chatStoriesStatus{font-size:13px;color:#25d5b2;min-height:20px;margin-top:10px}
 @media(max-width:600px){#chatStoriesOverlay{padding:8px}#chatStoriesOverlay .stories-shell{padding:15px;border-radius:17px}#chatStoriesOverlay .story-upload-row input[type=file]{max-width:100%}}
+
+/* WhatsApp-inspired Chats redesign */
+.app{max-width:1680px;background:#0b141a}
+aside{width:410px;max-width:42%;background:#111b21;border-right:1px solid #26343b}
+.side-header{padding:17px 18px;background:#202c33;border-bottom:0}
+.logo{font-size:25px;letter-spacing:-.8px}
+.search-wrap{padding:12px 14px 8px;background:#111b21}
+.search{background:#202c33;border:1px solid transparent;border-radius:9px;padding:12px 15px;color:#e9edef}
+.search::placeholder{color:#8696a0}
+#contacts{background:#111b21}
+.contact{position:relative;min-height:76px;padding:12px 15px;border-bottom:1px solid #202c33;gap:13px}
+.contact:hover,.contact.active{background:#202c33}
+.contact .avatar{width:49px;height:49px;background:linear-gradient(135deg,#20c997,#397d88);color:#06251f}
+.contact-name{font-size:15px;font-weight:600;color:#e9edef}
+.contact-status{font-size:13px;color:#8696a0;margin-top:6px}
+.chat-filters{display:flex;gap:8px;padding:7px 14px 12px;background:#111b21;overflow-x:auto}
+.chat-filter{border:1px solid #2a3942;background:#202c33;color:#aebac1;border-radius:18px;padding:7px 13px;font-size:12px;white-space:nowrap}
+.chat-filter.active{background:#0b3b36;border-color:#0b3b36;color:#7de2c5}
+#newChatButton{background:#20c997;color:#05251e;border:0;border-radius:10px;padding:9px 12px;font-weight:800}
+main{background:#0b141a}
+header{background:#202c33;border-bottom:1px solid #26343b;min-height:68px}
+#messages{background-color:#0b141a;background-image:radial-gradient(#ffffff08 1px,transparent 1px);background-size:20px 20px}
+.composer{background:#202c33;border-top:1px solid #26343b}
+#input{background:#2a3942;border:0;border-radius:10px;color:#e9edef}
+.icon-btn{background:#2a3942;border:1px solid #354650;color:#e9edef}
+#send{background:#20c997;color:#05251e}
+.contact-actions{display:flex;gap:2px;margin-left:4px}
+.contact-action{border:0;background:transparent;color:#aebac1;border-radius:7px;padding:5px 6px;font-size:13px}
+.contact-action:hover{background:#34444d;color:#20c997}
+.chat-empty{margin:auto;max-width:460px;text-align:center;color:#aebac1;padding:25px;line-height:1.7}
+.chat-empty-mark{font-size:62px;margin-bottom:15px;opacity:.9}
+.chat-empty h2{font-size:25px;color:#e9edef;margin:0 0 9px}
+.chat-empty p{font-size:14px;margin:0}
+@media(max-width:650px){aside{max-width:none;width:100%;background:#111b21}.side-header{padding:13px 14px}.contact{padding:12px 13px}.chat-filters{padding-bottom:10px}}
 </style>
 </head>
 
@@ -465,9 +499,10 @@ main{padding-bottom:82px}
   <div class="side-header">
     <div class="top-row">
       <div class="logo">Chat<span class="accent">Space</span></div>
-      <div style="display:flex;gap:7px">
-        <button class="icon-btn" id="settingsButton">⚙️</button>
-        <button class="icon-btn" id="themeButton">☀️</button>
+      <div style="display:flex;gap:7px;align-items:center">
+        <button id="newChatButton" type="button" title="Add a contact">＋ New chat</button>
+        <button class="icon-btn" id="settingsButton" title="Settings">⚙️</button>
+        <button class="icon-btn" id="themeButton" title="Change theme">☀️</button>
       </div>
     </div>
     <div class="profile">
@@ -482,10 +517,16 @@ main{padding-bottom:82px}
 
   <div class="search-wrap">
     <input class="search" id="search"
-      placeholder="Search contacts..." autocomplete="off">
+      placeholder="Search or start a new chat" autocomplete="off">
   </div>
 
-  <div class="contact-heading">Conversations</div>
+  <div class="contact-heading">YOUR MESSAGES</div>
+  <div class="chat-filters">
+    <button type="button" class="chat-filter active" data-chat-filter="all">All</button>
+    <button type="button" class="chat-filter" data-chat-filter="unread">Unread</button>
+    <button type="button" class="chat-filter" data-chat-filter="pinned">Pinned</button>
+    <button type="button" class="chat-filter" data-chat-filter="archived">Archived</button>
+  </div>
   <ul id="contacts">
     <li class="contact">Loading contacts...</li>
   </ul>
@@ -496,8 +537,8 @@ main{padding-bottom:82px}
     <button class="back" id="back">←</button>
     <div class="avatar" id="chatAvatar">C</div>
     <div>
-      <div id="chatTitle">General Chat</div>
-      <div id="chatStatus">Community conversation</div>
+      <div id="chatTitle">ChatSpace</div>
+      <div id="chatStatus">Choose a contact to start chatting</div>
     </div>
     <div class="header-actions">
       <button class="icon-btn" id="generalButton" title="General chat">🏠</button>
@@ -510,7 +551,7 @@ main{padding-bottom:82px}
   </div>
 
   <div id="messages" aria-live="polite">
-    <div class="empty">Welcome to ChatSpace!<br>Start a conversation.</div>
+    <div class="chat-empty"><div class="chat-empty-mark">◉</div><h2>Your chats, all in one place</h2><p>Add a contact or select a conversation to start messaging privately.</p></div>
   </div>
 
   <div id="typing"></div>
@@ -710,10 +751,13 @@ const search = $("search");
 let currentUser = null;
 let allUsers = [];
 let socket = null;
-let selectedUsername = null;
+let selectedUsername = "__none__";
 let onlineList = [];
 let unread = {};
 let lastMessages = {};
+let myContacts = [];
+let contactFilter = "all";
+let unlockedChats = new Set();
 let typingTimer = null;
 let toastTimer = null;
 let generalHistory = [];
@@ -929,65 +973,86 @@ function showMessage(data, mine, status = "") {
 
 function renderContacts() {
   contacts.replaceChildren();
-
   const query = search.value.trim().toLowerCase();
-
-  const directory = allUsers.length ? allUsers : onlineList;
-  const filtered = directory.filter(user =>
-    String(user.id) !== String(currentUser?.id) &&
-    String(user.username || "").toLowerCase().includes(query)
-  );
-
+  let filtered = myContacts.filter(user => String(user.username || "").toLowerCase().includes(query));
+  if (contactFilter === "archived") filtered = filtered.filter(user => Number(user.archived) === 1);
+  else filtered = filtered.filter(user => Number(user.archived) !== 1);
+  if (contactFilter === "pinned") filtered = filtered.filter(user => Number(user.pinned) === 1);
+  if (contactFilter === "unread") filtered = filtered.filter(user => Number(unread[user.username] || 0) > 0);
   if (!filtered.length) {
     const empty = document.createElement("li");
-    empty.className = "contact";
-    empty.textContent = query ? "No users found." : (allUsers.length ? "No friends yet." : "Loading friends…");
-    contacts.appendChild(empty);
-    return;
+    empty.className = "contact"; empty.style.justifyContent = "center"; empty.style.color = "var(--muted)";
+    empty.textContent = query ? "No matching contacts." : contactFilter === "archived" ? "No archived chats yet." : contactFilter === "pinned" ? "No pinned chats yet." : contactFilter === "unread" ? "No unread chats." : "No contacts yet. Tap + New chat to add someone.";
+    contacts.appendChild(empty); return;
   }
-
   filtered.forEach(user => {
-    const li = document.createElement("li");
-    li.className = "contact";
-
-    if (selectedUsername === user.username) {
-      li.classList.add("active");
-    }
-
-    const avatar = document.createElement("div");
-    avatar.className = "avatar";
-    avatar.textContent = avatarLetter(user.username);
-
-    const info = document.createElement("div");
-    info.className = "contact-info";
-
-    const name = document.createElement("div");
-    name.className = "contact-name";
-    name.textContent = user.username;
-
-    const status = document.createElement("div");
-    status.className = "contact-status";
-    status.textContent = lastMessages[user.username] || (onlineList.some(x => String(x.id) === String(user.id)) ? "Online" : "Offline");
-
-    info.append(name, status);
-    li.append(avatar, info);
-
-    if (unread[user.username] > 0) {
-      const badge = document.createElement("span");
-      badge.className = "unread";
-      badge.textContent = unread[user.username] > 99
-        ? "99+" : unread[user.username];
-      li.appendChild(badge);
-    }
-
-    const dot = document.createElement("span");
-    dot.className = "online-dot";
-    li.appendChild(dot);
-
-    li.addEventListener("click", () => openPrivateChat(user.username));
-    contacts.appendChild(li);
+    const li = document.createElement("li"); li.className = "contact";
+    if (selectedUsername === user.username) li.classList.add("active");
+    const avatar = document.createElement("div"); avatar.className = "avatar"; avatar.textContent = avatarLetter(user.username);
+    const info = document.createElement("div"); info.className = "contact-info";
+    const name = document.createElement("div"); name.className = "contact-name"; name.textContent = user.username + (Number(user.locked) ? "  🔒" : "");
+    const status = document.createElement("div"); status.className = "contact-status";
+    status.textContent = lastMessages[user.username] || (onlineList.some(x => String(x.id) === String(user.id)) ? "Online" : "Tap to open chat");
+    info.append(name,status); li.append(avatar,info);
+    if (unread[user.username] > 0) { const badge=document.createElement("span");badge.className="unread";badge.textContent=unread[user.username]>99?"99+":unread[user.username];li.appendChild(badge); }
+    const actions=document.createElement("div");actions.className="contact-actions";
+    const addAction=(label,title,callback)=>{const b=document.createElement("button");b.type="button";b.className="contact-action";b.textContent=label;b.title=title;b.addEventListener("click",e=>{e.stopPropagation();callback(user);});actions.appendChild(b);};
+    addAction(Number(user.archived)?"↩":"▱",Number(user.archived)?"Unarchive chat":"Archive chat",item=>updateContact(item.id,{archived:!Number(item.archived)}));
+    addAction(Number(user.locked)?"🔒":"🔓",Number(user.locked)?"Unlock chat":"Lock chat",item=>toggleChatLock(item));
+    addAction(Number(user.pinned)?"★":"☆",Number(user.pinned)?"Unpin chat":"Pin chat",item=>updateContact(item.id,{pinned:!Number(item.pinned)}));
+    li.appendChild(actions);li.addEventListener("click",()=>openPrivateChat(user.username));contacts.appendChild(li);
   });
 }
+
+async function loadMyContacts() {
+  const response=await fetch("/api/chat/contacts",{credentials:"same-origin"});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Could not load contacts.");
+  myContacts=Array.isArray(data.contacts)?data.contacts:[];
+  renderContacts();
+}
+
+async function updateContact(id,changes) {
+  try {
+    const response=await fetch("/api/chat/contacts/"+encodeURIComponent(id),{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(changes)});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not update chat.");
+    if(changes.locked===false)unlockedChats.delete(String(id));
+    await loadMyContacts();showToast("Chat updated.");
+  } catch(error){showToast(error.message);}
+}
+
+async function toggleChatLock(contact) {
+  if(Number(contact.locked)){
+    const pin=prompt("Enter your chat PIN to unlock:");if(pin===null)return;
+    try{
+      const response=await fetch("/api/chat/unlock",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not unlock chat.");
+      await updateContact(contact.id,{locked:false});showToast("Chat unlocked.");
+    }catch(error){showToast(error.message);}return;
+  }
+  const pin=prompt("Create a 4–8 digit PIN for this chat:");if(pin===null)return;
+  try{
+    const response=await fetch("/api/chat/lock-pin",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not lock chat.");
+    await loadMyContacts();showToast("Chat locked.");
+  }catch(error){showToast(error.message);}
+}
+
+async function addNewContact() {
+  const username=prompt("Enter the exact ChatSpace username to add:");if(!username||!username.trim())return;
+  try{
+    const response=await fetch("/api/chat/contacts",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:username.trim()})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not add contact.");
+    await loadMyContacts();showToast(data.contact.username+" added to your contacts.");openPrivateChat(data.contact.username);
+  }catch(error){showToast(error.message);}
+}
+
+$("newChatButton")?.addEventListener("click",addNewContact);
+document.querySelectorAll("[data-chat-filter]").forEach(button=>button.addEventListener("click",()=>{
+  contactFilter=button.dataset.chatFilter;
+  document.querySelectorAll("[data-chat-filter]").forEach(item=>item.classList.toggle("active",item===button));
+  renderContacts();
+}));
 
 search.addEventListener("input", renderContacts);
 
@@ -1000,7 +1065,17 @@ function markConversationRead(username, upToId) {
   });
 }
 
-function openPrivateChat(username) {
+async function openPrivateChat(username) {
+  const contact=myContacts.find(item=>item.username===username);
+  if(!contact){showToast("Add this person to your contacts first.");return;}
+  if(Number(contact.locked)&&!unlockedChats.has(String(contact.id))){
+    const pin=prompt("This chat is locked. Enter your PIN:");if(pin===null)return;
+    try{
+      const response=await fetch("/api/chat/unlock",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"Incorrect PIN.");
+      unlockedChats.add(String(contact.id));
+    }catch(error){showToast(error.message);return;}
+  }
   if (!socket?.connected) {
     showToast("Connecting. Please wait...");
     return;
@@ -1302,12 +1377,8 @@ async function start() {
     try {
       const directoryResponse = await fetch("/api/auth/users", { credentials: "same-origin" });
       const directoryData = await directoryResponse.json();
-      if (directoryResponse.ok && Array.isArray(directoryData.users)) {
-        allUsers = directoryData.users;
-        renderContacts();
-      } else {
-        contacts.innerHTML = '<li class="contact">Could not load friends. Refresh to retry.</li>';
-      }
+      if (directoryResponse.ok && Array.isArray(directoryData.users)) allUsers = directoryData.users;
+      await loadMyContacts();
     } catch (directoryError) {
       console.error("Friend directory:", directoryError);
       contacts.innerHTML = '<li class="contact">Could not load friends. Check your connection.</li>';
@@ -1842,30 +1913,7 @@ start();
  if(requestedTab==="friends")setTimeout(()=>byId("mobileNavFriends")?.click(),350);
  if(requestedTab==="stories")setTimeout(()=>byId("mobileNavStories")?.click(),350);
  if(requestedTab==="profile")setTimeout(()=>byId("mobileNavProfile")?.click(),350);
- // Restore the account label even if the main chat script encountered a feature error.
- fetch("/api/auth/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(async data=>{
-   if(!data?.user)return;
-   if(byId("myName"))byId("myName").textContent=data.user.username;
-   if(byId("myAvatar"))byId("myAvatar").textContent=(data.user.username||"?").charAt(0).toUpperCase();
-   try{
-     const response=await fetch("/api/auth/users",{credentials:"same-origin"});
-     const directory=await response.json();
-     if(!response.ok||!Array.isArray(directory.users))throw new Error(directory.error||"Could not load friends.");
-     const host=byId("contacts");if(!host)return;host.replaceChildren();
-     const friends=directory.users.filter(user=>String(user.id)!==String(data.user.id));
-     if(!friends.length){const li=document.createElement("li");li.className="contact";li.textContent="No other ChatSpace users yet.";host.append(li);}
-     friends.forEach(user=>{
-       const li=document.createElement("li");li.className="contact";li.tabIndex=0;
-       const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=(user.username||"?").charAt(0).toUpperCase();
-       const info=document.createElement("div");info.className="contact-info";
-       const name=document.createElement("div");name.className="contact-name";name.textContent=user.username;
-       const state=document.createElement("div");state.className="contact-status";state.textContent="ChatSpace member";
-       info.append(name,state);li.append(avatar,info);
-       const open=()=>{if(typeof window.openPrivateChat==="function")window.openPrivateChat(user.username);else{const search=byId("search");if(search){search.value=user.username;search.dispatchEvent(new Event("input"));}}};
-       li.addEventListener("click",open);li.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")open();});host.append(li);
-     });
-   }catch(error){const host=byId("contacts");if(host)host.innerHTML='<li class="contact">Friends could not load. Refresh to retry.</li>';console.error(error);}
- }).catch(error=>console.error("ChatSpace account check:",error));
+ // Main app initialization owns the contact list; do not overwrite it with the full user directory.
 })();
 </script>
 
