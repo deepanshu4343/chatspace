@@ -96,7 +96,7 @@ header,.left-nav,.side{display:none!important}
 .reel .sound-toggle{position:absolute;right:17px;top:18px;z-index:5;width:42px;height:42px;border-radius:50%;background:#1119;color:white;border:1px solid #ffffff55;font-size:18px}
 .reel.demo-reel video{object-fit:cover!important}
 #reelsBottomNav{position:fixed;z-index:50;left:0;right:0;bottom:0;height:66px;display:flex;align-items:center;justify-content:space-around;background:#090909;border-top:1px solid #292929;padding-bottom:env(safe-area-inset-bottom)}
-#reelsBottomNav a{min-width:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#ddd;font-size:21px;text-decoration:none}
+#reelsBottomNav a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#ddd;font-size:21px;text-decoration:none}
 #reelsBottomNav a small{font-size:10px;color:#aaa}#reelsBottomNav a.active{color:#fff}#reelsBottomNav a.active small{color:#25d5b2}
 .reel .demo-label{position:absolute;top:18px;left:16px;z-index:4;background:#0009;color:#fff;border:1px solid #ffffff55;padding:6px 9px;border-radius:20px;font-size:10px;letter-spacing:.5px}
 @media(min-width:721px){.feed{inset:0 0 66px 0!important}.reel{width:min(100%,520px)!important;margin:0 auto!important}.reel video{object-fit:cover!important}#reelsBottomNav{height:66px}}
@@ -131,7 +131,7 @@ header,.left-nav,.side{display:none!important}
 <div id="status" class="note" aria-live="polite"></div>
 </aside>
 </div>
-<nav id="reelsBottomNav" aria-label="ChatSpace navigation"><a href="/chat"><span>▢</span><small>Chats</small></a><a href="/reels" class="active"><span>▶</span><small>Reels</small></a><a href="/creator-studio"><span>＋</span><small>Create</small></a></nav>
+<nav id="reelsBottomNav" aria-label="ChatSpace navigation"><a href="/chat?nav=chats"><span>▢</span><small>Chats</small></a><a href="/chat?nav=camera"><span>◎</span><small>Camera</small></a><a href="/chat?nav=friends"><span>♧</span><small>Friends</small></a><a href="/chat?nav=stories"><span>◉</span><small>Stories</small></a><a href="/reels" class="active"><span>▶</span><small>Reels</small></a><a href="/chat?nav=profile"><span>☺</span><small>Profile</small></a></nav>
 <script>
 const feed=document.getElementById("feed"),statusBox=document.getElementById("status");
 let reels=[];let activeFeed="for-you";
