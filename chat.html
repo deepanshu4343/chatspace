@@ -1498,150 +1498,19 @@ form.addEventListener("submit", event => {
 /* TYPING */
 
 document.addEventListener("keydown", event => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); search.focus(); search.select(); }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    search.focus();
+    search.select();
+  }
   if (event.key === "Escape") {
-    const settings = $("settingsOverlay"), messageSearch = $("messageSearch");
+    const settings = $("settingsOverlay");
+    const messageSearch = $("messageSearch");
     if (settings) settings.style.display = "none";
     if (messageSearch) messageSearch.style.display = "none";
-    if (document.activeElement === /* CHATSPACE LIVE CAMERA STUDIO */
-(() => {
-  const openButton=document.createElement("button");
-  openButton.type="button";openButton.className="icon-btn";openButton.id="openCameraStudio";
-  openButton.title="Open camera";openButton.textContent="📷";
-  const actions=document.querySelector(".header-actions");
-  if(actions) actions.insertBefore(openButton,actions.firstChild);
-
-  const modal=$("cameraStudio"),video=$("cameraVideo"),canvas=$("cameraCanvas");
-  const status=$("cameraStatus"),memoryPreview=$("cameraMemoryPreview");
-  const filterMap={
-    none:"none",warm:"sepia(.25) saturate(1.35) contrast(1.05)",
-    cool:"saturate(1.15) hue-rotate(12deg) brightness(1.04)",night:"brightness(1.55) contrast(.9) saturate(1.12)",
-    mono:"grayscale(1) contrast(1.15)",vintage:"sepia(.55) contrast(1.12) saturate(.8)",
-    dream:"brightness(1.12) saturate(1.25) blur(.35px)",pop:"saturate(1.8) contrast(1.12)",
-    invert:"invert(1) hue-rotate(180deg)"
-  };
-  const stickers=["😎","🥰","😂","🐱","👑","✨","❤️","🦋","🤠","👽","🌈","🔥"];
-  let stream=null,activeFilter="none",stickerIndex=-1,facing="user",mirrored=true,torchOn=false;
-
-  function applyFilter(){
-    video.style.filter=filterMap[activeFilter]||"none";
-    document.querySelectorAll("#cameraFilters button").forEach(b=>b.classList.toggle("active",b.dataset.filter===activeFilter));
+    if (document.activeElement === input) input.blur();
   }
-  async function stopCamera(){
-    if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
-    video.srcObject=null;torchOn=false;
-  }
-  async function startCamera(){
-    await stopCamera();
-    if(!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is unavailable. Open ChatSpace using HTTPS in a supported browser.");
-    status.hidden=false;status.classList.remove("live");status.textContent="Starting camera…";
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:1920}},audio:false});
-    video.srcObject=stream;await video.play();
-    video.style.transform=mirrored?"scaleX(-1)":"none";
-    status.textContent="LIVE CAMERA";status.classList.add("live");
-    setTimeout(()=>{status.hidden=true;},1800);
-    applyFilter();
-  }
-  function closeStudio(){modal.style.display="none";stopCamera();memoryPreview.hidden=true;memoryPreview.removeAttribute("src");}
-  openButton.addEventListener("click",async()=>{
-    modal.style.display="flex";status.hidden=false;status.classList.remove("live");status.textContent="Starting camera…";
-    try{await startCamera();}
-    catch(error){status.hidden=false;status.classList.remove("live");status.textContent=error.name==="NotAllowedError"?"Allow camera permission in your browser":"Camera could not start — "+(error.message||"check camera permissions");showToast(status.textContent);}
-  });
-  $("closeCamera").addEventListener("click",closeStudio);
-  modal.addEventListener("click",e=>{if(e.target===modal)closeStudio();});
-  $("cameraFilters").addEventListener("click",e=>{
-    const button=e.target.closest("button[data-filter]");if(!button)return;
-    activeFilter=button.dataset.filter;applyFilter();
-  });
-  $("cameraStickerButton").addEventListener("click",()=>{
-    stickerIndex=(stickerIndex+1)%stickers.length;$("cameraSticker").textContent=stickers[stickerIndex];
-  });
-  $("cameraFlip").addEventListener("click",()=>{
-    mirrored=!mirrored;video.style.transform=mirrored?"scaleX(-1)":"none";
-  });
-  $("cameraSwitch").addEventListener("click",async()=>{
-    facing=facing==="user"?"environment":"user";mirrored=facing==="user";
-    try{await startCamera();}catch(error){showToast(error.message||"Could not switch camera.");}
-  });
-  $("cameraCapture").addEventListener("click",()=>{
-    if(!video.videoWidth||!video.videoHeight)return showToast("Wait for the live camera to start.");
-    const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;
-    const ctx=canvas.getContext("2d");
-    ctx.save();if(mirrored){ctx.translate(w,0);ctx.scale(-1,1);}
-    ctx.filter=filterMap[activeFilter]||"none";ctx.drawImage(video,0,0,w,h);ctx.restore();
-    const sticker=$("cameraSticker").textContent;
-    if(sticker){ctx.font=Math.max(48,Math.round(w*.12))+"px system-ui";ctx.textAlign="center";ctx.shadowColor="#0008";ctx.shadowBlur=8;ctx.fillText(sticker,w/2,h*.2);}
-    const link=document.createElement("a");link.download="chatspace-photo-"+Date.now()+".png";link.href=canvas.toDataURL("image/png");link.click();
-    showToast("Photo captured and downloaded!");
-  });
-  $("cameraSearch").addEventListener("click",()=>{
-    const panel=$("cameraSearchbar");panel.hidden=!panel.hidden;
-    if(!panel.hidden)$("cameraSearchInput").focus();
-  });
-  $("cameraSearchInput").addEventListener("input",()=>{
-    const q=$("cameraSearchInput").value.trim().toLowerCase();
-    $("cameraFilters").querySelectorAll("button").forEach(button=>{
-      button.hidden=!button.textContent.toLowerCase().includes(q);
-    });
-  });
-  $("cameraNotifications").addEventListener("click",()=>showToast("Your ChatSpace notifications are in Chat."));
-  $("cameraAddFriends").addEventListener("click",()=>{closeStudio();showToast("Open your ChatSpace contacts to find friends.");});
-  $("cameraFlash").addEventListener("click",async()=>{
-    const track=stream?.getVideoTracks?.()[0];
-    if(!track)return showToast("Start the camera first.");
-    try{
-      const capabilities=track.getCapabilities?.();
-      if(!capabilities?.torch)return showToast("Flash is not supported by this camera.");
-      torchOn=!torchOn;await track.applyConstraints({advanced:[{torch:torchOn}]});
-      $("cameraFlash").style.color=torchOn?"#ffe27a":"#fff";
-    }catch(error){showToast("This device does not allow camera flash control.");}
-  });
-  $("cameraMusic").addEventListener("click",()=>showToast("Choose music when creating a Reel in ChatSpace Reels."));
-  $("cameraMore").addEventListener("click",()=>{$("cameraMoreMenu").hidden=!$("cameraMoreMenu").hidden;});
-  $("cameraAI").addEventListener("click",()=>{
-    stickerIndex=(stickerIndex+1)%stickers.length;$("cameraSticker").textContent=stickers[stickerIndex];
-    activeFilter="dream";applyFilter();showToast("AI-style look applied. More lenses can be added later.");
-  });
-  $("cameraMemories").addEventListener("click",()=>$("cameraMemoryInput").click());
-  $("cameraMemoryInput").addEventListener("change",()=>{
-    const file=$("cameraMemoryInput").files?.[0];if(!file)return;
-    if(!file.type.startsWith("image/"))return showToast("Choose an image file.");
-    memoryPreview.src=URL.createObjectURL(file);memoryPreview.hidden=false;
-    showToast("Memory preview opened. Take a new photo to return to camera.");
-  });
-  $("cameraNavChat").addEventListener("click",closeStudio);
-  $("cameraNavMap").addEventListener("click",()=>showToast("Map is not available yet."));
-  $("cameraNavLenses").addEventListener("click",()=>{$("cameraFilters").scrollIntoView({behavior:"smooth",block:"nearest",inline:"nearest"});});
-  $("cameraNavFriends").addEventListener("click",()=>{closeStudio();showToast("Your ChatSpace contacts are ready in Chat.");});
-  $("cameraNavReels").addEventListener("click",()=>location.href="/reels");
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal.style.display==="flex")closeStudio();});
-  applyFilter();
-})();
-ls:"same-origin"
-    });
-
-    const result = await response.json();
-
-    if (!response.ok || !result.user) {
-      throw new Error(result.error || "Could not load settings.");
-    }
-
-    const user = result.user;
-
-    $("settingsUsername").value = user.username || "";
-    $("settingsEmail").value = user.email || "";
-    $("recoveryEmail").value = user.recovery_email || "";
-
-    $("emailStatus").textContent =
-      "Email: " + (user.email_verified ? "Verified ✓" : "Not verified") +
-      " | Recovery email: " +
-      (user.recovery_email_verified ? "Verified ✓" : "Not verified");
-
-  } catch (error) {
-    showToast(error.message);
-  }
-}
+});
 
 $("saveUsername").addEventListener("click", async () => {
   const username = $("settingsUsername").value.trim();
