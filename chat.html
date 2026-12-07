@@ -409,25 +409,30 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
 
 
 
-/* Snapchat-inspired mobile navigation */
-.mobile-app-nav{display:none}
+/* One Snapchat-inspired bottom navigation across the whole ChatSpace app */
+.mobile-app-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:1100;width:min(620px,100%);height:72px;padding:7px 12px max(7px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;background:#090909f5;border:1px solid #ffffff20;border-bottom:0;border-radius:20px 20px 0 0;backdrop-filter:blur(20px);box-shadow:0 -8px 35px #0007}
+.mobile-app-nav button,.mobile-app-nav a{min-width:0;display:grid;justify-items:center;align-content:center;gap:3px;height:100%;padding:3px;border:0;background:transparent;color:#f7f7f7;text-decoration:none}
+.mobile-app-nav span{font-size:25px;line-height:1.1}
+.mobile-app-nav small{font-size:10px;color:#c9c9c9}
+.mobile-app-nav button.active span,.mobile-app-nav a:active span{color:#f9df00}
+.mobile-app-nav #mobileNavStories span{width:34px;height:34px;display:grid;place-items:center;border:2px solid #a855f7;border-radius:50%;font-size:21px}
+.mobile-app-nav #mobileNavCamera span{width:44px;height:44px;display:grid;place-items:center;background:#ffe600;color:#090909;border-radius:50%;font-size:27px}
+.mobile-app-nav #mobileNavCamera small{color:#ffe600}
+aside{padding-bottom:82px}
+main{padding-bottom:82px}
+.composer{padding-bottom:10px}
+.reels-corner{display:none}
 @media(max-width:650px){
-  .mobile-app-nav{position:fixed;left:0;right:0;bottom:0;z-index:35;height:66px;padding:6px 8px max(6px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(6,1fr);align-items:center;background:#101010f5;border-top:1px solid #ffffff20;backdrop-filter:blur(18px)}
-  .mobile-app-nav button,.mobile-app-nav a{min-width:0;display:grid;justify-items:center;align-content:center;gap:3px;height:100%;padding:3px;border:0;background:transparent;color:#f7f7f7;text-decoration:none}
-  .mobile-app-nav span{font-size:25px;line-height:1.1}
-  .mobile-app-nav small{font-size:10px;color:#c9c9c9}
-  .mobile-app-nav button.active span,.mobile-app-nav a:active span{color:#4de2c1}
-  aside{padding-bottom:66px}
-  main{padding-bottom:66px}
-  .composer{padding-bottom:10px}
-  .reels-corner{display:none}
+ .mobile-app-nav{left:0;right:0;transform:none;width:100%;height:70px;border-radius:0;padding-left:5px;padding-right:5px}
+ aside{padding-bottom:76px}
+ main{padding-bottom:76px}
 }
 </style>
 <style>
 /* Stories are an in-app ChatSpace layer, not a separate-looking website. */
-#chatStoriesOverlay{display:none;position:fixed;inset:0;z-index:1200;background:rgba(3,8,15,.94);backdrop-filter:blur(18px);padding:18px;overflow:auto}
-#chatStoriesOverlay.open{display:flex;align-items:center;justify-content:center}
-#chatStoriesOverlay .stories-shell{width:min(920px,100%);max-height:94vh;overflow:auto;background:var(--panel,#101a29);border:1px solid var(--border,#26394b);border-radius:22px;padding:22px;color:var(--text,#eef6fb)}
+#chatStoriesOverlay{display:none;position:fixed;inset:0;z-index:1205;background:#080808;padding:0;overflow:auto;color:#fff}
+#chatStoriesOverlay.open{display:flex;align-items:stretch;justify-content:center}
+#chatStoriesOverlay .stories-shell{width:min(100%,760px);min-height:100%;max-height:none;overflow:auto;background:#101010;border:0;border-radius:0;padding:24px 20px 100px;color:#fff}
 #chatStoriesOverlay .stories-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #chatStoriesOverlay .stories-head h2{margin:0;font-size:23px}
 #chatStoriesOverlay button{cursor:pointer}
