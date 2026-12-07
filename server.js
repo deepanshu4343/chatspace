@@ -63,19 +63,25 @@ io.engine.use(sessionMiddleware);
 
 io.use((socket, next) => {
   const account = socket.request.session?.user;
+  const username = typeof account?.username === "string"
+    ? account.username.trim()
+    : "";
 
-  if (!account?.id) {
-    return next(new Error("Please log in first."));
+  if (!username) {
+    return next(new Error("Please log in again."));
   }
 
+  // Resolve by username rather than a potentially stale SQLite ID.
   const user = db.prepare(
-    "SELECT id, username FROM users WHERE id = ?"
-  ).get(account.id);
+    "SELECT id, username FROM users WHERE username = ? COLLATE NOCASE"
+  ).get(username);
 
   if (!user) {
-    return next(new Error("Account not found."));
+    return next(new Error("Account not found. Please log in again."));
   }
 
+  account.id = user.id;
+  account.username = user.username;
   socket.user = user;
   next();
 });
