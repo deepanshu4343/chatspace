@@ -131,6 +131,10 @@ db.exec(`
     pin_hash TEXT NOT NULL,
     PRIMARY KEY(owner_id, contact_id)
   );
+
+  CREATE TABLE IF NOT EXISTS chat_contacts_migration (
+    id INTEGER PRIMARY KEY
+  );
 `);
 
 // Safe migrations for existing databases.
@@ -154,12 +158,20 @@ if (!columns.includes("reply_to")) {
 const crypto = require("crypto");
 
 // Preserve access to conversations that existed before the contacts feature.
-db.prepare(`
-  INSERT OR IGNORE INTO user_contacts (owner_id, contact_id, created_at)
-  SELECT a.id, b.id, ?
-  FROM users a CROSS JOIN users b
-  WHERE a.id != b.id
-`).run(Date.now());
+// Run this migration once only, so users can remove contacts permanently afterwards.
+const contactsMigrated = db.prepare("SELECT id FROM chat_contacts_migration WHERE id = 1").get();
+if (!contactsMigrated) {
+  const migrateLegacyContacts = db.transaction(() => {
+    db.prepare(`
+      INSERT OR IGNORE INTO user_contacts (owner_id, contact_id, created_at)
+      SELECT a.id, b.id, ?
+      FROM users a CROSS JOIN users b
+      WHERE a.id != b.id
+    `).run(Date.now());
+    db.prepare("INSERT INTO chat_contacts_migration (id) VALUES (1)").run();
+  });
+  migrateLegacyContacts();
+}
 
 function areContacts(firstId, secondId) {
   return Boolean(db.prepare(
@@ -229,7 +241,7 @@ app.post("/api/chat/lock-pin", requireAuth, (req, res) => {
   if (!Number.isSafeInteger(contactId) || !areContacts(req.session.user.id, contactId)) {
     return res.status(404).json({ error: "Contact not found." });
   }
-  if (!/^\\d{4,8}$/.test(pin)) return res.status(400).json({ error: "Use a 4–8 digit PIN." });
+  if (!/^\d{4,8}$/.test(pin)) return res.status(400).json({ error: "Use a 4–8 digit PIN." });
   const salt = crypto.randomBytes(16).toString("hex");
   const pinHash = crypto.scryptSync(pin, salt, 64).toString("hex");
   db.prepare(`
