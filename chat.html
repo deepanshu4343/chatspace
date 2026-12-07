@@ -1074,6 +1074,7 @@ async function openPrivateChat(username) {
       const response=await fetch("/api/chat/unlock",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||"Incorrect PIN.");
       unlockedChats.add(String(contact.id));
+      socket?.emit("unlock private chat",{username,pin});
     }catch(error){showToast(error.message);return;}
   }
   if (!socket?.connected) {
