@@ -423,6 +423,34 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
   .reels-corner{display:none}
 }
 </style>
+<style>
+/* Stories are an in-app ChatSpace layer, not a separate-looking website. */
+#chatStoriesOverlay{display:none;position:fixed;inset:0;z-index:1200;background:rgba(3,8,15,.94);backdrop-filter:blur(18px);padding:18px;overflow:auto}
+#chatStoriesOverlay.open{display:flex;align-items:center;justify-content:center}
+#chatStoriesOverlay .stories-shell{width:min(920px,100%);max-height:94vh;overflow:auto;background:var(--panel,#101a29);border:1px solid var(--border,#26394b);border-radius:22px;padding:22px;color:var(--text,#eef6fb)}
+#chatStoriesOverlay .stories-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#chatStoriesOverlay .stories-head h2{margin:0;font-size:23px}
+#chatStoriesOverlay button{cursor:pointer}
+#chatStoriesOverlay .stories-close,#chatStoriesOverlay .story-upload{border:0;border-radius:12px;padding:10px 15px;font-weight:800}
+#chatStoriesOverlay .stories-close{background:#263548;color:white}
+#chatStoriesOverlay .story-upload{background:#25d5b2;color:#05251f}
+#chatStoriesOverlay .story-strip{display:flex;gap:14px;overflow-x:auto;padding:18px 2px}
+#chatStoriesOverlay .story-chip{flex:0 0 90px;background:none;border:0;color:inherit;text-align:center}
+#chatStoriesOverlay .story-ring{width:72px;height:72px;border-radius:50%;padding:3px;margin:0 auto 7px;background:linear-gradient(135deg,#8b5cf6,#ec4899,#facc15)}
+#chatStoriesOverlay .story-ring.seen{background:#64748b}
+#chatStoriesOverlay .story-ring img{width:100%;height:100%;object-fit:cover;border-radius:50%;border:3px solid #101a29}
+#chatStoriesOverlay .story-chip strong{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatStoriesOverlay .story-upload-row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--border,#26394b);padding-top:16px}
+#chatStoriesOverlay .story-upload-row input[type=text]{flex:1;min-width:160px;padding:11px;border-radius:10px;border:1px solid var(--border,#26394b);background:#0a1422;color:white}
+#chatStoriesOverlay .story-viewer{display:none;position:fixed;inset:0;z-index:1201;background:#000e;align-items:center;justify-content:center;padding:15px}
+#chatStoriesOverlay .story-viewer.open{display:flex}
+#chatStoriesOverlay .story-viewer-inner{position:relative;width:min(420px,100%);height:min(760px,88vh);background:#05080e;border-radius:18px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#chatStoriesOverlay .story-viewer img{width:100%;height:100%;object-fit:contain}
+#chatStoriesOverlay .story-viewer-caption{position:absolute;bottom:15px;left:15px;right:15px;background:#0009;padding:12px;border-radius:10px;color:white}
+#chatStoriesOverlay .story-viewer-close{position:absolute;top:12px;right:12px;z-index:2;border:0;border-radius:10px;padding:9px 12px;background:#0009;color:white}
+#chatStoriesStatus{font-size:13px;color:#25d5b2;min-height:20px;margin-top:10px}
+@media(max-width:600px){#chatStoriesOverlay{padding:8px}#chatStoriesOverlay .stories-shell{padding:15px;border-radius:17px}#chatStoriesOverlay .story-upload-row input[type=file]{max-width:100%}}
+</style>
 </head>
 
 <body>
@@ -467,7 +495,7 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
       <div id="chatStatus">Community conversation</div>
     </div>
     <div class="header-actions">
-      <a class="icon-btn" href="/stories" title="Open Stories" style="text-decoration:none">◉</a>
+      <button class="icon-btn" type="button" id="openChatStories" title="Open Stories">◉</button>
       <a class="icon-btn" href="/reels" title="Open Reels" style="text-decoration:none">🎬</a>
       <button class="icon-btn" id="generalButton" title="General chat">🏠</button>
       <button class="icon-btn" id="searchMessagesButton" title="Search messages">🔎</button>
@@ -503,7 +531,7 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
     <button type="button" id="mobileNavChats" class="active"><span>▢</span><small>Chats</small></button>
     <button type="button" id="mobileNavCamera"><span>◎</span><small>Camera</small></button>
     <button type="button" id="mobileNavFriends"><span>♧</span><small>Friends</small></button>
-    <a href="/stories"><span>◉</span><small>Stories</small></a>
+    <button type="button" id="mobileNavStories"><span>◉</span><small>Stories</small></button>
     <a href="/reels"><span>▶</span><small>Reels</small></a>
     <button type="button" id="mobileNavProfile"><span>☺</span><small>Profile</small></button>
   </nav>
@@ -589,6 +617,15 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
   </div>
 </div>
 
+
+<section id="chatStoriesOverlay" aria-label="ChatSpace Stories">
+ <div class="stories-shell">
+  <div class="stories-head"><div><h2>Stories</h2><small style="color:#9aabba">Share a moment · disappears after 24 hours</small></div><button class="stories-close" id="closeChatStories" type="button">✕</button></div>
+  <div class="story-strip" id="chatStoriesList"><span style="color:#9aabba">Loading stories…</span></div>
+  <form id="chatStoryForm"><div class="story-upload-row"><input id="chatStoryFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required><input id="chatStoryCaption" type="text" maxlength="180" placeholder="Add a caption (optional)"><button class="story-upload" id="chatStorySubmit" type="submit">＋ Share story</button></div><div id="chatStoriesStatus" role="status"></div></form>
+ </div>
+ <div class="story-viewer" id="chatStoryViewer"><div class="story-viewer-inner"><button class="story-viewer-close" id="closeChatStoryViewer" type="button">✕</button><img id="chatStoryImage" alt="Story"><div class="story-viewer-caption" id="chatStoryViewerCaption"></div></div></div>
+</section>
 
 <div class="camera-studio" id="cameraStudio" role="dialog" aria-modal="true" aria-label="ChatSpace live camera">
   <section class="camera-card">
@@ -1715,6 +1752,30 @@ $("previewToggle").addEventListener("change", () => {
   mobileNav.profile?.addEventListener("click", () => $("settingsButton")?.click());
 
   applyFilter();
+})();
+
+
+/* CHATSPACE STORIES — integrated into the main app shell */
+(() => {
+ const overlay=$("chatStoriesOverlay"), list=$("chatStoriesList"), viewer=$("chatStoryViewer");
+ if(!overlay||!list)return;
+ let items=[];
+ async function request(url,options={}){const response=await fetch(url,{credentials:"same-origin",...options});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Could not load Stories.");return data;}
+ function close(){overlay.classList.remove("open");viewer.classList.remove("open");}
+ async function load(){
+  try{const data=await request("/api/stories");items=data.stories||[];list.replaceChildren();
+   const add=document.createElement("button");add.type="button";add.className="story-chip";add.innerHTML='<span class="story-ring" style="display:grid;place-items:center;font-size:30px;color:#05251f">＋</span><strong>Your story</strong>';add.addEventListener("click",()=>$("chatStoryFile").click());list.append(add);
+   if(!items.length){const empty=document.createElement("span");empty.style.color="#9aabba";empty.textContent="No stories yet. Share the first one!";list.append(empty);}
+   items.forEach((story,index)=>{const b=document.createElement("button");b.type="button";b.className="story-chip";const ring=document.createElement("span");ring.className="story-ring"+(story.viewed?" seen":"");const img=document.createElement("img");img.src=story.imageUrl;img.alt="";ring.append(img);const name=document.createElement("strong");name.textContent=story.creator;b.append(ring,name);b.addEventListener("click",()=>openStory(index));list.append(b);});
+  }catch(error){list.textContent=error.message;}
+ }
+ function openStory(index){const story=items[index];if(!story)return;$("chatStoryImage").src=story.imageUrl;$("chatStoryViewerCaption").textContent=story.caption||story.creator;viewer.classList.add("open");request("/api/stories/"+story.id+"/view",{method:"POST"}).catch(()=>{});}
+ function open(){overlay.classList.add("open");load();}
+ $("openChatStories")?.addEventListener("click",open);$("mobileNavStories")?.addEventListener("click",open);
+ $("closeChatStories").addEventListener("click",close);$("closeChatStoryViewer").addEventListener("click",()=>viewer.classList.remove("open"));
+ viewer.addEventListener("click",e=>{if(e.target===viewer)viewer.classList.remove("open");});
+ $("chatStoryForm").addEventListener("submit",async e=>{e.preventDefault();const file=$("chatStoryFile").files?.[0];if(!file)return;const button=$("chatStorySubmit");button.disabled=true;button.textContent="Uploading…";$("chatStoriesStatus").textContent="Uploading your story…";const form=new FormData();form.append("image",file);form.append("caption",$("chatStoryCaption").value);try{const data=await request("/api/stories/upload",{method:"POST",body:form});$("chatStoriesStatus").textContent=data.message;$("chatStoryForm").reset();await load();}catch(error){$("chatStoriesStatus").textContent=error.message;}finally{button.disabled=false;button.textContent="＋ Share story";}});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"){viewer.classList.remove("open");close();}});
 })();
 
 start();
