@@ -282,7 +282,7 @@ function generateGoogleUsername(email) {
 }
 
 // --------------------------------------------------
-// FRIEND DIRECTORY
+// FRIEND DIRECTORY - username search
 // --------------------------------------------------
 router.get("/users", (req, res) => {
   if (!req.session.user?.id) {
