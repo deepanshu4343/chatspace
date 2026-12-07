@@ -1822,17 +1822,28 @@ start();
  byId("mobileNavCamera")?.addEventListener("click",()=>byId("openCameraStudio")?.click());
  byId("mobileNavFriends")?.addEventListener("click",()=>{
    app?.classList.remove("chat-open");
+   document.querySelectorAll(".mobile-app-nav button").forEach(button=>button.classList.remove("active"));
    byId("mobileNavFriends")?.classList.add("active");
-   byId("mobileNavChats")?.classList.remove("active");
-   byId("search")?.focus();
+   const contacts=byId("contacts");
+   contacts?.scrollIntoView({behavior:"smooth",block:"center"});
+   byId("search")?.focus({preventScroll:true});
+   const heading=contacts?.closest("aside");
+   if(heading){heading.style.outline="2px solid #25d5b2";setTimeout(()=>heading.style.outline="",1200);}
  });
  byId("mobileNavChats")?.addEventListener("click",()=>{
    app?.classList.remove("chat-open");
+   document.querySelectorAll(".mobile-app-nav button").forEach(button=>button.classList.remove("active"));
    byId("mobileNavChats")?.classList.add("active");
-   byId("mobileNavFriends")?.classList.remove("active");
+   const contacts=byId("contacts");contacts?.closest("aside")?.scrollTo({top:0,behavior:"smooth"});
  });
  byId("mobileNavProfile")?.addEventListener("click",()=>byId("settingsButton")?.click());
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){overlay?.classList.remove("open");byId("chatStoryViewer")?.classList.remove("open");}});
+ // Restore the requested bottom-tab when returning from Reels.
+ const requestedTab=new URLSearchParams(location.search).get("nav");
+ if(requestedTab==="camera")setTimeout(()=>byId("mobileNavCamera")?.click(),350);
+ if(requestedTab==="friends")setTimeout(()=>byId("mobileNavFriends")?.click(),350);
+ if(requestedTab==="stories")setTimeout(()=>byId("mobileNavStories")?.click(),350);
+ if(requestedTab==="profile")setTimeout(()=>byId("mobileNavProfile")?.click(),350);
  // Restore the account label even if the main chat script encountered a feature error.
  fetch("/api/auth/me",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(async data=>{
    if(!data?.user)return;
