@@ -1752,26 +1752,6 @@ $("previewToggle").addEventListener("change", () => {
     showToast("Photo captured and downloaded!");
   });
   document.addEventListener("keydown",async e=>{if(e.key==="Escape"&&modal.style.display==="flex"){modal.style.display="none";await stopCamera();}});
-  const mobileNav = {
-    chats: $("mobileNavChats"),
-    camera: $("mobileNavCamera"),
-    friends: $("mobileNavFriends"),
-    profile: $("mobileNavProfile")
-  };
-  mobileNav.chats?.addEventListener("click", () => {
-    app.classList.remove("chat-open");
-    mobileNav.chats.classList.add("active");
-    mobileNav.friends?.classList.remove("active");
-  });
-  mobileNav.camera?.addEventListener("click", () => openButton.click());
-  mobileNav.friends?.addEventListener("click", () => {
-    app.classList.remove("chat-open");
-    mobileNav.friends.classList.add("active");
-    mobileNav.chats?.classList.remove("active");
-    $("search")?.focus();
-  });
-  mobileNav.profile?.addEventListener("click", () => $("settingsButton")?.click());
-
   applyFilter();
 })();
 
@@ -1792,8 +1772,6 @@ $("previewToggle").addEventListener("change", () => {
  }
  function openStory(index){const story=items[index];if(!story)return;$("chatStoryImage").src=story.imageUrl;$("chatStoryViewerCaption").textContent=story.caption||story.creator;viewer.classList.add("open");request("/api/stories/"+story.id+"/view",{method:"POST"}).catch(()=>{});}
  function open(){overlay.classList.add("open");load();}
- $("openChatStories")?.addEventListener("click",open);$("mobileNavStories")?.addEventListener("click",open);
- $("closeChatStories").addEventListener("click",close);$("closeChatStoryViewer").addEventListener("click",()=>viewer.classList.remove("open"));
  viewer.addEventListener("click",e=>{if(e.target===viewer)viewer.classList.remove("open");});
  $("chatStoryForm").addEventListener("submit",async e=>{e.preventDefault();const file=$("chatStoryFile").files?.[0];if(!file)return;const button=$("chatStorySubmit");button.disabled=true;button.textContent="Uploading…";$("chatStoriesStatus").textContent="Uploading your story…";const form=new FormData();form.append("image",file);form.append("caption",$("chatStoryCaption").value);try{const data=await request("/api/stories/upload",{method:"POST",body:form});$("chatStoriesStatus").textContent=data.message;$("chatStoryForm").reset();await load();}catch(error){$("chatStoriesStatus").textContent=error.message;}finally{button.disabled=false;button.textContent="＋ Share story";}});
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){viewer.classList.remove("open");close();}});
