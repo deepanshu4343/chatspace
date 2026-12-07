@@ -710,6 +710,7 @@ const form = $("form");
 const search = $("search");
 
 let currentUser = null;
+let allUsers = [];
 let socket = null;
 let selectedUsername = null;
 let onlineList = [];
@@ -933,15 +934,16 @@ function renderContacts() {
 
   const query = search.value.trim().toLowerCase();
 
-  const filtered = onlineList.filter(user =>
-    user.id !== String(currentUser.id) &&
+  const directory = allUsers.length ? allUsers : onlineList;
+  const filtered = directory.filter(user =>
+    String(user.id) !== String(currentUser?.id) &&
     String(user.username || "").toLowerCase().includes(query)
   );
 
   if (!filtered.length) {
     const empty = document.createElement("li");
     empty.className = "contact";
-    empty.textContent = query ? "No users found." : "No users online.";
+    empty.textContent = query ? "No users found." : (allUsers.length ? "No friends yet." : "Loading friends…");
     contacts.appendChild(empty);
     return;
   }
@@ -967,7 +969,7 @@ function renderContacts() {
 
     const status = document.createElement("div");
     status.className = "contact-status";
-    status.textContent = lastMessages[user.username] || "Online";
+    status.textContent = lastMessages[user.username] || (onlineList.some(x => String(x.id) === String(user.id)) ? "Online" : "Offline");
 
     info.append(name, status);
     li.append(avatar, info);
@@ -1298,6 +1300,20 @@ async function start() {
 
     const data = await response.json();
     currentUser = data.user;
+
+    try {
+      const directoryResponse = await fetch("/api/auth/users", { credentials: "same-origin" });
+      const directoryData = await directoryResponse.json();
+      if (directoryResponse.ok && Array.isArray(directoryData.users)) {
+        allUsers = directoryData.users;
+        renderContacts();
+      } else {
+        contacts.innerHTML = '<li class="contact">Could not load friends. Refresh to retry.</li>';
+      }
+    } catch (directoryError) {
+      console.error("Friend directory:", directoryError);
+      contacts.innerHTML = '<li class="contact">Could not load friends. Check your connection.</li>';
+    }
 
     $("myName").textContent = currentUser.username;
     $("myAvatar").textContent = avatarLetter(currentUser.username);
