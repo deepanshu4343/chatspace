@@ -282,6 +282,27 @@ function generateGoogleUsername(email) {
 }
 
 // --------------------------------------------------
+// FRIEND DIRECTORY
+// --------------------------------------------------
+router.get("/users", (req, res) => {
+  if (!req.session.user?.id) {
+    return res.status(401).json({ error: "Please log in." });
+  }
+  try {
+    const users = db.prepare(`
+      SELECT id, username
+      FROM users
+      ORDER BY username COLLATE NOCASE
+      LIMIT 500
+    `).all();
+    res.json({ users });
+  } catch (error) {
+    console.error("Friend directory error:", error.message);
+    res.status(500).json({ error: "Could not load friends." });
+  }
+});
+
+// --------------------------------------------------
 // CURRENT USER
 // --------------------------------------------------
 
