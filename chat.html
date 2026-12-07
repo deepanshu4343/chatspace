@@ -1097,13 +1097,28 @@ async function addDirectoryFriend(username,button){
     closeFriendsDirectory();openPrivateChat(data.contact.username);
   }catch(error){showToast(error.message);if(button)button.disabled=false;}
 }
+let friendsSearchTimer=null;
+async function searchFriendsDirectory(){
+  const query=($("friendsSearch")?.value||"").trim();
+  const results=$("friendsResults");
+  if(results)results.innerHTML='<div class="friends-empty">Searching ChatSpace…</div>';
+  try{
+    const response=await fetch("/api/auth/users?q="+encodeURIComponent(query),{credentials:"same-origin"});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Could not search users.");
+    allUsers=Array.isArray(data.users)?data.users:[];
+    renderFriendsDirectory();
+  }catch(error){
+    if(results)results.textContent=error.message;
+  }
+}
 function openFriendsDirectory(){
   $("app")?.classList.remove("chat-open");
   document.querySelectorAll(".mobile-app-nav button").forEach(button=>button.classList.remove("active"));
   $("mobileNavFriends")?.classList.add("active");
   $("friendsDirectory")?.classList.add("open");
   $("friendsSearch")?.focus();
-  renderFriendsDirectory();
+  searchFriendsDirectory();
 }
 function closeFriendsDirectory(){
   $("friendsDirectory")?.classList.remove("open");
@@ -1112,7 +1127,7 @@ function closeFriendsDirectory(){
 $("newChatButton")?.addEventListener("click",openFriendsDirectory);
 $("mobileNavFriends")?.addEventListener("click",openFriendsDirectory);
 $("closeFriendsDirectory")?.addEventListener("click",closeFriendsDirectory);
-$("friendsSearch")?.addEventListener("input",renderFriendsDirectory);
+$("friendsSearch")?.addEventListener("input",()=>{clearTimeout(friendsSearchTimer);friendsSearchTimer=setTimeout(searchFriendsDirectory,180);});
 $("friendsDirectory")?.addEventListener("click",event=>{if(event.target===$("friendsDirectory"))closeFriendsDirectory();});
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeFriendsDirectory();});
 document.querySelectorAll("[data-chat-filter]").forEach(button=>button.addEventListener("click",()=>{
