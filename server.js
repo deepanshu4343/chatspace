@@ -38,6 +38,10 @@ app.get("/chat", requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, "chat.html"));
 });
 
+app.get("/stories", requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, "stories.html"));
+});
+
 app.get("/reels", requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, "reels.html"));
 });
