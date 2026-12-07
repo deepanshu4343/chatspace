@@ -500,8 +500,6 @@ main{padding-bottom:82px}
       <div id="chatStatus">Community conversation</div>
     </div>
     <div class="header-actions">
-      <button class="icon-btn" type="button" id="openChatStories" title="Open Stories">◉</button>
-      <a class="icon-btn" href="/reels" title="Open Reels" style="text-decoration:none">🎬</a>
       <button class="icon-btn" id="generalButton" title="General chat">🏠</button>
       <button class="icon-btn" id="searchMessagesButton" title="Search messages">🔎</button>
     </div>
@@ -1699,8 +1697,8 @@ $("previewToggle").addEventListener("change", () => {
   openButton.title = "Open Camera Studio";
   openButton.setAttribute("aria-label", "Open Camera Studio");
   openButton.textContent = "📷";
-  const actions = document.querySelector(".header-actions");
-  if (actions) actions.insertBefore(openButton, actions.firstChild);
+  openButton.hidden = true;
+  document.body.appendChild(openButton);
   const modal = $("cameraStudio"), video = $("cameraVideo"), canvas = $("cameraCanvas");
   const filterMap = {
     none:"none", warm:"sepia(.25) saturate(1.35) contrast(1.05)",
