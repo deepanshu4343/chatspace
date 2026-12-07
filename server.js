@@ -113,6 +113,24 @@ db.exec(`
     pinned_by INTEGER NOT NULL,
     pinned_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS user_contacts (
+    owner_id INTEGER NOT NULL,
+    contact_id INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    archived INTEGER NOT NULL DEFAULT 0,
+    pinned INTEGER NOT NULL DEFAULT 0,
+    locked INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(owner_id, contact_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS chat_lock_pins (
+    owner_id INTEGER NOT NULL,
+    contact_id INTEGER NOT NULL,
+    salt TEXT NOT NULL,
+    pin_hash TEXT NOT NULL,
+    PRIMARY KEY(owner_id, contact_id)
+  );
 `);
 
 // Safe migrations for existing databases.
@@ -131,6 +149,111 @@ if (!columns.includes("deleted_at")) {
 if (!columns.includes("reply_to")) {
   db.exec("ALTER TABLE private_messages ADD COLUMN reply_to INTEGER");
 }
+
+// CONTACTS, ARCHIVE, PIN AND CHAT LOCK
+const crypto = require("crypto");
+
+// Preserve access to conversations that existed before the contacts feature.
+db.prepare(`
+  INSERT OR IGNORE INTO user_contacts (owner_id, contact_id, created_at)
+  SELECT a.id, b.id, ?
+  FROM users a CROSS JOIN users b
+  WHERE a.id != b.id
+`).run(Date.now());
+
+function areContacts(firstId, secondId) {
+  return Boolean(db.prepare(
+    "SELECT 1 FROM user_contacts WHERE owner_id = ? AND contact_id = ?"
+  ).get(firstId, secondId));
+}
+
+app.get("/api/chat/contacts", requireAuth, (req, res) => {
+  try {
+    const contacts = db.prepare(`
+      SELECT u.id, u.username, c.archived, c.pinned, c.locked
+      FROM user_contacts c JOIN users u ON u.id = c.contact_id
+      WHERE c.owner_id = ?
+      ORDER BY c.pinned DESC, u.username COLLATE NOCASE
+    `).all(req.session.user.id);
+    res.json({ contacts });
+  } catch (error) {
+    console.error("Contacts load error:", error.message);
+    res.status(500).json({ error: "Could not load your contacts." });
+  }
+});
+
+app.post("/api/chat/contacts", requireAuth, (req, res) => {
+  const username = typeof req.body.username === "string" ? req.body.username.trim().slice(0, 20) : "";
+  if (!username) return res.status(400).json({ error: "Enter a username." });
+  const target = db.prepare("SELECT id, username FROM users WHERE username = ? COLLATE NOCASE").get(username);
+  const ownerId = req.session.user.id;
+  if (!target || target.id === ownerId) return res.status(404).json({ error: "User not found." });
+  const add = db.prepare("INSERT OR IGNORE INTO user_contacts (owner_id, contact_id, created_at) VALUES (?, ?, ?)");
+  const transaction = db.transaction(() => {
+    add.run(ownerId, target.id, Date.now());
+    add.run(target.id, ownerId, Date.now());
+  });
+  transaction();
+  res.json({ message: "Contact added.", contact: target });
+});
+
+app.patch("/api/chat/contacts/:id", requireAuth, (req, res) => {
+  const contactId = Number(req.params.id);
+  if (!Number.isSafeInteger(contactId) || !areContacts(req.session.user.id, contactId)) {
+    return res.status(404).json({ error: "Contact not found." });
+  }
+  const allowed = ["archived", "pinned", "locked"];
+  const updates = Object.keys(req.body || {}).filter(key => allowed.includes(key));
+  if (!updates.length) return res.status(400).json({ error: "No valid setting supplied." });
+  const values = updates.map(key => req.body[key] ? 1 : 0);
+  const assignments = updates.map(key => key + " = ?").join(", ");
+  db.prepare(`UPDATE user_contacts SET ${assignments} WHERE owner_id = ? AND contact_id = ?`)
+    .run(...values, req.session.user.id, contactId);
+  res.json({ message: "Chat settings saved." });
+});
+
+app.delete("/api/chat/contacts/:id", requireAuth, (req, res) => {
+  const contactId = Number(req.params.id);
+  if (!Number.isSafeInteger(contactId)) return res.status(400).json({ error: "Invalid contact." });
+  db.prepare("DELETE FROM user_contacts WHERE owner_id = ? AND contact_id = ?").run(req.session.user.id, contactId);
+  res.json({ message: "Contact removed." });
+});
+
+app.post("/api/chat/lock-pin", requireAuth, (req, res) => {
+  const contactId = Number(req.body.contactId);
+  const pin = typeof req.body.pin === "string" ? req.body.pin : "";
+  if (!Number.isSafeInteger(contactId) || !areContacts(req.session.user.id, contactId)) {
+    return res.status(404).json({ error: "Contact not found." });
+  }
+  if (!/^\\d{4,8}$/.test(pin)) return res.status(400).json({ error: "Use a 4–8 digit PIN." });
+  const salt = crypto.randomBytes(16).toString("hex");
+  const pinHash = crypto.scryptSync(pin, salt, 64).toString("hex");
+  db.prepare(`
+    INSERT INTO chat_lock_pins (owner_id, contact_id, salt, pin_hash)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(owner_id, contact_id) DO UPDATE SET salt = excluded.salt, pin_hash = excluded.pin_hash
+  `).run(req.session.user.id, contactId, salt, pinHash);
+  db.prepare("UPDATE user_contacts SET locked = 1 WHERE owner_id = ? AND contact_id = ?")
+    .run(req.session.user.id, contactId);
+  res.json({ message: "Chat locked with your PIN." });
+});
+
+app.post("/api/chat/unlock", requireAuth, (req, res) => {
+  const contactId = Number(req.body.contactId);
+  const pin = typeof req.body.pin === "string" ? req.body.pin : "";
+  const record = db.prepare(`
+    SELECT p.salt, p.pin_hash FROM chat_lock_pins p
+    JOIN user_contacts c ON c.owner_id = p.owner_id AND c.contact_id = p.contact_id
+    WHERE p.owner_id = ? AND p.contact_id = ? AND c.locked = 1
+  `).get(req.session.user.id, contactId);
+  if (!record) return res.status(404).json({ error: "This chat is not locked." });
+  const candidate = crypto.scryptSync(pin, record.salt, 64);
+  const expected = Buffer.from(record.pin_hash, "hex");
+  if (candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
+    return res.status(401).json({ error: "Incorrect PIN." });
+  }
+  res.json({ unlocked: true });
+});
 
 // PUBLIC CHAT HISTORY
 const historyFile = path.join(__dirname, "messages.json");
@@ -304,7 +427,7 @@ io.on("connection", socket => {
     const recipient = findUser(data.to);
     const text = data.text.trim().slice(0, 1000);
 
-    if (!recipient || recipient.id === user.id || !text) {
+    if (!recipient || recipient.id === user.id || !text || !areContacts(user.id, recipient.id)) {
       socket.emit("private message error", {
         error: "Invalid recipient or message."
       });
@@ -367,7 +490,7 @@ io.on("connection", socket => {
 
     const other = findUser(data.username);
 
-    if (!other || other.id === user.id) {
+    if (!other || other.id === user.id || !areContacts(user.id, other.id)) {
       socket.emit("private history", {
         username: data.username,
         messages: []
