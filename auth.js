@@ -841,6 +841,21 @@ function requireAuth(req, res, next) {
     });
   }
 
+  // Session IDs can become stale if the local SQLite database is restored
+  // or recreated. Re-resolve the account by its unique username.
+  const username = typeof req.session.user.username === "string"
+    ? req.session.user.username.trim()
+    : "";
+  if (username) {
+    const currentUser = db.prepare(
+      "SELECT id, username FROM users WHERE username = ? COLLATE NOCASE"
+    ).get(username);
+    if (currentUser) {
+      req.session.user.id = currentUser.id;
+      req.session.user.username = currentUser.username;
+    }
+  }
+
   next();
 }
 
