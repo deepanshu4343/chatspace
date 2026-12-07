@@ -179,6 +179,22 @@ function areContacts(firstId, secondId) {
   ).get(firstId, secondId));
 }
 
+function isChatLocked(ownerId, contactId) {
+  return Boolean(db.prepare(
+    "SELECT 1 FROM user_contacts WHERE owner_id = ? AND contact_id = ? AND locked = 1"
+  ).get(ownerId, contactId));
+}
+
+function verifyChatPin(ownerId, contactId, pin) {
+  const record = db.prepare(
+    "SELECT salt, pin_hash FROM chat_lock_pins WHERE owner_id = ? AND contact_id = ?"
+  ).get(ownerId, contactId);
+  if (!record || typeof pin !== "string") return false;
+  const candidate = crypto.scryptSync(pin, record.salt, 64);
+  const expected = Buffer.from(record.pin_hash, "hex");
+  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+}
+
 app.get("/api/chat/contacts", requireAuth, (req, res) => {
   try {
     const contacts = db.prepare(`
@@ -405,6 +421,7 @@ io.on("connection", socket => {
   const room = `user:${user.id}`;
 
   socket.join(room);
+  socket.unlockedChats = new Set();
   onlineUsers.set(socket.id, user);
 
   console.log("Connected:", user.username);
@@ -435,6 +452,18 @@ io.on("connection", socket => {
     io.emit("chat message", message);
   });
 
+  // Unlock a protected conversation for this connection.
+  socket.on("unlock private chat", data => {
+    const other = findUser(data?.username);
+    if (!other || !areContacts(user.id, other.id) || !isChatLocked(user.id, other.id)) return;
+    if (verifyChatPin(user.id, other.id, data?.pin)) {
+      socket.unlockedChats.add(String(other.id));
+      socket.emit("private chat unlocked", {username: other.username});
+    } else {
+      socket.emit("private message error", {error: "Incorrect chat PIN."});
+    }
+  });
+
   // PRIVATE MESSAGE
   socket.on("private message", data => {
     if (typeof data?.to !== "string" ||
@@ -447,6 +476,11 @@ io.on("connection", socket => {
       socket.emit("private message error", {
         error: "Invalid recipient or message."
       });
+      return;
+    }
+
+    if (isChatLocked(user.id, recipient.id) && !socket.unlockedChats.has(String(recipient.id))) {
+      socket.emit("private message error", {error: "Unlock this chat before sending messages."});
       return;
     }
 
@@ -511,6 +545,11 @@ io.on("connection", socket => {
         username: data.username,
         messages: []
       });
+      return;
+    }
+
+    if (isChatLocked(user.id, other.id) && !socket.unlockedChats.has(String(other.id))) {
+      socket.emit("private message error", {error: "Unlock this chat before opening it."});
       return;
     }
 
