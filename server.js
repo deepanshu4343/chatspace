@@ -8,7 +8,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { Server } = require("socket.io");
 const { router: authRouter, sessionMiddleware, requireAuth } = require("./auth-postgres");
-const { queryOne, queryMany, query } = require("./postgres");
+const { queryOne, queryMany, query, initializeDatabase } = require("./postgres");
 const contacts = require("./repositories/contacts");
 const messages = require("./repositories/messages");
 const publicMessages = require("./repositories/public-messages");
@@ -340,4 +340,11 @@ io.on("connection", socket => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, "0.0.0.0", () => console.log("ChatSpace PostgreSQL server running on port " + PORT));
+initializeDatabase()
+  .then(() => {
+    server.listen(PORT, "0.0.0.0", () => console.log("ChatSpace PostgreSQL server running on port " + PORT));
+  })
+  .catch(error => {
+    console.error("ChatSpace PostgreSQL startup failed:", error.message);
+    process.exitCode = 1;
+  });
