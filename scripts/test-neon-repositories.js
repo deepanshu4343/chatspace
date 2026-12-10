@@ -3,6 +3,8 @@
 require("dotenv").config();
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
+const { spawn } = require("node:child_process");
+const bcrypt = require("bcryptjs");
 const { pool, query } = require("../postgres");
 const users = require("../repositories/users");
 const contacts = require("../repositories/contacts");
@@ -15,11 +17,17 @@ async function main() {
   const suffix = crypto.randomBytes(5).toString("hex");
   let firstId;
   let secondId;
+  let serverProcess;
   try {
     const first = await users.createUser({ username: "ci_first_" + suffix, passwordHash: "ci-test-hash" });
     const second = await users.createUser({ username: "ci_second_" + suffix, passwordHash: "ci-test-hash" });
     firstId = Number(first.id);
     secondId = Number(second.id);
+
+    const testPassword = "ChatSpace-CI-" + suffix + "-safe";
+    const passwordHash = await bcrypt.hash(testPassword, 4);
+    await users.updateUser(firstId, { password_hash: passwordHash });
+    await users.updateUser(secondId, { password_hash: passwordHash });
 
     await contacts.addContact(firstId, secondId);
     assert.equal(await contacts.areContacts(firstId, secondId), true);
@@ -78,11 +86,70 @@ async function main() {
     assert.ok(await stories.markViewed(story.id, secondId));
     assert.equal(await stories.remove(story.id, firstId) !== null, true);
 
+    const port = crypto.randomInt(32000, 45000);
+    const baseUrl = "http://127.0.0.1:" + port;
+    serverProcess = spawn(process.execPath, ["server.js"], {
+      cwd: require("node:path").join(__dirname, ".."),
+      env: { ...process.env, NODE_ENV: "test", SESSION_SECRET: "ci-only-session-secret-" + suffix, PORT: String(port) },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let serverOutput = "";
+    serverProcess.stdout.on("data", chunk => { serverOutput += chunk.toString(); });
+    serverProcess.stderr.on("data", chunk => { serverOutput += chunk.toString(); });
+    let ready = false;
+    const deadline = Date.now() + 20000;
+    while (Date.now() < deadline && serverProcess.exitCode === null) {
+      try {
+        const response = await fetch(baseUrl + "/api/auth/me");
+        if (response.status === 401) { ready = true; break; }
+      } catch {}
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    if (!ready) throw new Error("PostgreSQL-backed server did not start: " + serverOutput.slice(-1500));
+
+    async function login(username) {
+      const response = await fetch(baseUrl + "/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: username, password: testPassword })
+      });
+      const data = await response.json();
+      assert.equal(response.status, 200, data.error || "Login failed.");
+      const setCookie = response.headers.get("set-cookie");
+      assert.ok(setCookie, "Login did not issue a session cookie.");
+      return setCookie.split(";")[0];
+    }
+    const firstCookie = await login(first.username);
+    const secondCookie = await login(second.username);
+    const firstMe = await fetch(baseUrl + "/api/auth/me", { headers: { Cookie: firstCookie } });
+    const secondMe = await fetch(baseUrl + "/api/auth/me", { headers: { Cookie: secondCookie } });
+    assert.equal((await firstMe.json()).user.username, first.username);
+    assert.equal((await secondMe.json()).user.username, second.username);
+
+    const firstContactsResponse = await fetch(baseUrl + "/api/chat/contacts", { headers: { Cookie: firstCookie } });
+    const secondContactsResponse = await fetch(baseUrl + "/api/chat/contacts", { headers: { Cookie: secondCookie } });
+    assert.equal((await firstContactsResponse.json()).contacts.some(row => Number(row.id) === secondId), true);
+    assert.equal((await secondContactsResponse.json()).contacts.some(row => Number(row.id) === firstId), true);
+    const directoryResponse = await fetch(baseUrl + "/api/auth/users?q=" + encodeURIComponent(second.username), { headers: { Cookie: firstCookie } });
+    assert.equal((await directoryResponse.json()).users.some(row => Number(row.id) === secondId), true);
+
+    const reelsResponse = await fetch(baseUrl + "/api/reels?feed=explore", { headers: { Cookie: secondCookie } });
+    assert.equal(reelsResponse.status, 200);
+    const storiesResponse = await fetch(baseUrl + "/api/stories", { headers: { Cookie: secondCookie } });
+    assert.equal(storiesResponse.status, 200);
+
     await contacts.removeContact(firstId, secondId);
     assert.equal(await contacts.areContacts(firstId, secondId), false);
     assert.equal(await contacts.areContacts(secondId, firstId), false);
     console.log("Neon repository integration tests passed for users, contacts, messaging, Reels, and Stories.");
   } finally {
+    if (serverProcess && serverProcess.exitCode === null) {
+      serverProcess.kill("SIGTERM");
+      await new Promise(resolve => {
+        const timeout = setTimeout(resolve, 3000);
+        serverProcess.once("exit", () => { clearTimeout(timeout); resolve(); });
+      });
+    }
     if (firstId && secondId) {
       await query("DELETE FROM users WHERE id = ANY($1::bigint[])", [[firstId, secondId]]).catch(() => {});
     }
