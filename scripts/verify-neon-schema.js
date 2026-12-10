@@ -53,6 +53,51 @@ async function main() {
       }
       for (const column of columns) if (!found.has(column)) missing.push(table + "." + column);
     }
+    const uniqueIndexes = await pool.query(`
+      SELECT t.relname AS table_name,
+             array_agg(a.attname ORDER BY k.ordinality) AS columns
+        FROM pg_index i
+        JOIN pg_class t ON t.oid=i.indrelid
+        JOIN pg_namespace ns ON ns.oid=t.relnamespace
+        JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum,ordinality) ON TRUE
+        JOIN pg_attribute a ON a.attrelid=t.oid AND a.attnum=k.attnum
+       WHERE ns.nspname=current_schema()
+         AND i.indisunique
+         AND i.indpred IS NULL
+         AND i.indexprs IS NULL
+       GROUP BY t.relname,i.indexrelid
+    `);
+    const uniqueSignatures = new Set(uniqueIndexes.rows.map(row => row.table_name + ":" + row.columns.join(",")));
+    const requiredUnique = [
+      ["users", ["id"]], ["users", ["username"]],
+      ["chat_sessions", ["sid"]],
+      ["user_contacts", ["owner_id", "contact_id"]],
+      ["private_messages", ["id"]],
+      ["message_reactions", ["message_id", "user_id"]],
+      ["message_receipts", ["message_id", "user_id"]],
+      ["pinned_messages", ["message_id"]],
+      ["chat_lock_pins", ["owner_id", "contact_id"]],
+      ["general_chat_messages", ["id"]],
+      ["reels", ["id"]],
+      ["reel_likes", ["reel_id", "user_id"]],
+      ["reel_dislikes", ["reel_id", "user_id"]],
+      ["reel_comments", ["id"]],
+      ["reel_saves", ["reel_id", "user_id"]],
+      ["reel_views", ["reel_id", "user_id"]],
+      ["reel_promotions", ["reel_id"]],
+      ["reel_reports", ["reel_id", "user_id"]],
+      ["reel_interest_events", ["user_id", "reel_id", "event"]],
+      ["creator_follows", ["follower_id", "creator_id"]],
+      ["copyright_claims", ["id"]],
+      ["stories", ["id"]],
+      ["story_views", ["story_id", "user_id"]]
+    ];
+    for (const [table, columns] of requiredUnique) {
+      if (!uniqueSignatures.has(table + ":" + columns.join(","))) {
+        missing.push(table + " unique index (" + columns.join(", ") + ")");
+      }
+    }
+
     const flagTypes = await pool.query(
       "SELECT column_name,data_type FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='reels' AND column_name IN ('comments_enabled','hide_like_count')"
     );
