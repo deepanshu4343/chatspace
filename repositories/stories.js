@@ -1,6 +1,6 @@
 "use strict";
 
-const { queryOne, queryMany } = require("../postgres");
+const { queryOne, queryMany, transaction } = require("../postgres");
 
 async function listActive(viewerId, now = Date.now()) {
   const rows = await queryMany(
@@ -30,7 +30,13 @@ async function markViewed(storyId, userId, now = Date.now()) {
 }
 
 async function remove(storyId, userId) {
-  return queryOne("DELETE FROM stories WHERE id=$1 AND user_id=$2 RETURNING id", [storyId, userId]);
+  return transaction(async client => {
+    const owned = await client.query("SELECT id FROM stories WHERE id=$1 AND user_id=$2 FOR UPDATE", [storyId, userId]);
+    if (!owned.rowCount) return null;
+    await client.query("DELETE FROM story_views WHERE story_id=$1", [storyId]);
+    const removed = await client.query("DELETE FROM stories WHERE id=$1 AND user_id=$2 RETURNING id", [storyId, userId]);
+    return removed.rows[0] || null;
+  });
 }
 
 module.exports = { listActive, create, markViewed, remove };
