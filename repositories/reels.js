@@ -146,9 +146,65 @@ async function createCopyrightClaim(reelId, reporterId, claim) {
   return queryOne("INSERT INTO copyright_claims(reel_id,reporter_id,claimant_name,contact,work_description,details,created_at) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id", [reelId, reporterId, claim.claimantName, claim.contact, claim.workDescription, claim.details, Date.now()]);
 }
 
+async function creatorOverview(userId) {
+  const [summary, followers, videos, dailyViews, recentComments, categories] = await Promise.all([
+    queryOne("SELECT COUNT(*) AS reels,COALESCE(SUM((SELECT COUNT(*) FROM reel_views v WHERE v.reel_id=r.id)),0) AS views,COALESCE(SUM((SELECT COUNT(*) FROM reel_likes l WHERE l.reel_id=r.id)),0) AS likes,COALESCE(SUM((SELECT COUNT(*) FROM reel_dislikes d WHERE d.reel_id=r.id)),0) AS dislikes,COALESCE(SUM((SELECT COUNT(*) FROM reel_comments c WHERE c.reel_id=r.id)),0) AS comments FROM reels r WHERE r.user_id=$1 AND r.status='published'", [userId]),
+    queryOne("SELECT COUNT(*) AS n FROM creator_follows WHERE creator_id=$1", [userId]),
+    queryMany("SELECT r.id,r.caption,r.category,r.created_at,r.comments_enabled,r.hide_like_count,(SELECT COUNT(*) FROM reel_views v WHERE v.reel_id=r.id) AS views,(SELECT COUNT(*) FROM reel_likes l WHERE l.reel_id=r.id) AS likes,(SELECT COUNT(*) FROM reel_dislikes d WHERE d.reel_id=r.id) AS dislikes,(SELECT COUNT(*) FROM reel_comments c WHERE c.reel_id=r.id) AS comments FROM reels r WHERE r.user_id=$1 AND r.status='published' ORDER BY r.created_at DESC LIMIT 100", [userId]),
+    queryMany("SELECT TO_CHAR(TO_TIMESTAMP(v.viewed_at/1000.0),'YYYY-MM-DD') AS day,COUNT(*) AS views FROM reel_views v JOIN reels r ON r.id=v.reel_id WHERE r.user_id=$1 AND v.viewed_at >= $2 GROUP BY day ORDER BY day", [userId, Date.now()-6*86400000]),
+    queryMany("SELECT c.id,c.text,c.created_at,c.reel_id,r.caption,u.username FROM reel_comments c JOIN reels r ON r.id=c.reel_id JOIN users u ON u.id=c.user_id WHERE r.user_id=$1 ORDER BY c.created_at DESC LIMIT 100", [userId]),
+    queryMany("SELECT COALESCE(r.category,'Other') AS category,COUNT(*) AS reels,COALESCE(SUM((SELECT COUNT(*) FROM reel_views v WHERE v.reel_id=r.id)),0) AS views FROM reels r WHERE r.user_id=$1 AND r.status='published' GROUP BY r.category ORDER BY views DESC", [userId])
+  ]);
+  return {
+    summary: { ...summary, followers: Number(followers.n) },
+    videos: videos.map(normalize), dailyViews: dailyViews.map(normalize),
+    recentComments: recentComments.map(normalize), categories: categories.map(normalize)
+  };
+}
+
+async function updatePromotionalViews(reelId, amount, ownerId) {
+  return queryOne("INSERT INTO reel_promotions(reel_id,extra_views,updated_by,updated_at) VALUES($1,$2,$3,$4) ON CONFLICT(reel_id) DO UPDATE SET extra_views=EXCLUDED.extra_views,updated_by=EXCLUDED.updated_by,updated_at=EXCLUDED.updated_at RETURNING extra_views", [reelId, amount, ownerId, Date.now()]);
+}
+
+async function listOwnerReports() {
+  return queryMany("SELECT rr.*,r.caption,r.video_url,r.status AS reel_status,creator.username AS creator,reporter.username AS reporter FROM reel_reports rr JOIN reels r ON r.id=rr.reel_id JOIN users creator ON creator.id=r.user_id JOIN users reporter ON reporter.id=rr.user_id ORDER BY CASE rr.status WHEN 'pending' THEN 0 ELSE 1 END,rr.created_at DESC LIMIT 200");
+}
+
+async function listCopyrightClaims() {
+  return queryMany("SELECT c.*,r.caption,r.video_url,u.username AS creator FROM copyright_claims c JOIN reels r ON r.id=c.reel_id JOIN users u ON u.id=r.user_id ORDER BY CASE c.status WHEN 'pending' THEN 0 ELSE 1 END,c.created_at DESC LIMIT 200");
+}
+
+async function reviewCopyrightClaim(claimId, reviewerId, action) {
+  return transaction(async client => {
+    const result = await client.query("SELECT * FROM copyright_claims WHERE id=$1 FOR UPDATE", [claimId]);
+    const claim = result.rows[0];
+    if (!claim) return false;
+    if (action === "remove") {
+      await client.query("UPDATE reels SET status='removed_copyright' WHERE id=$1", [claim.reel_id]);
+    } else if (action === "restore") {
+      await client.query("UPDATE reels SET status='published' WHERE id=$1", [claim.reel_id]);
+    }
+    const status = action === "remove" ? "accepted" : action === "restore" ? "restored" : "rejected";
+    await client.query("UPDATE copyright_claims SET status=$1,reviewed_at=$2,reviewed_by=$3 WHERE id=$4", [status, Date.now(), reviewerId, claimId]);
+    return true;
+  });
+}
+
+async function reviewReelReport(reportId, reviewerId, action) {
+  return transaction(async client => {
+    const result = await client.query("SELECT * FROM reel_reports WHERE id=$1 FOR UPDATE", [reportId]);
+    const report = result.rows[0];
+    if (!report) return false;
+    if (action === "remove") await client.query("UPDATE reels SET status='removed_report' WHERE id=$1", [report.reel_id]);
+    await client.query("UPDATE reel_reports SET status=$1,reviewed_at=$2,reviewed_by=$3 WHERE id=$4", [action === "remove" ? "actioned" : "dismissed", Date.now(), reviewerId, reportId]);
+    return true;
+  });
+}
+
 module.exports = {
   findReel, createReel, listFeed, serializeReel, toggleReaction, recordView,
   recordInterest, listComments, addComment, toggleFollow, listFollowing,
   creatorProfile, setReelSettings, softDeleteReel, deleteCreatorComment,
-  reportReel, createCopyrightClaim
+  reportReel, createCopyrightClaim, creatorOverview, updatePromotionalViews,
+  listOwnerReports, listCopyrightClaims, reviewCopyrightClaim, reviewReelReport
 };
