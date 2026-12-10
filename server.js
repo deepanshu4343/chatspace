@@ -241,7 +241,7 @@ io.on("connection", socket => {
       const saved = await messages.insertMessage(user.id, recipient.id, text, Date.now(), replyTo);
       const recipientPayload = await messages.serializeMessage(saved, recipient.id);
       const senderPayload = await messages.serializeMessage(saved, user.id);
-      emitConversation(saved, "private message", { ...recipientPayload, mine: false });
+      io.to("user:" + recipient.id).emit("private message", { ...recipientPayload, mine: false });
       socket.emit("private message sent", { ...senderPayload, mine: true });
     } catch (error) {
       console.error("Private message error:", error.message);
