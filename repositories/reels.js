@@ -127,7 +127,7 @@ async function creatorProfile(creatorId, viewerId) {
 }
 
 async function setReelSettings(reelId, userId, commentsEnabled, hideLikeCount) {
-  return queryOne("UPDATE reels SET comments_enabled=$1,hide_like_count=$2 WHERE id=$3 AND user_id=$4 AND status='published' RETURNING id", [commentsEnabled ? 1 : 0, hideLikeCount ? 1 : 0, reelId, userId]);
+  return queryOne("UPDATE reels SET comments_enabled=$1,hide_like_count=$2 WHERE id=$3 AND user_id=$4 AND status='published' RETURNING id", [Boolean(commentsEnabled), Boolean(hideLikeCount), reelId, userId]);
 }
 
 async function softDeleteReel(reelId, userId, status = "deleted_by_creator") {
