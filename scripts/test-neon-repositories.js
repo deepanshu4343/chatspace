@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
 const bcrypt = require("bcryptjs");
+const { io: createSocket } = require("socket.io-client");
 const { pool, query } = require("../postgres");
 const users = require("../repositories/users");
 const contacts = require("../repositories/contacts");
@@ -18,6 +19,8 @@ async function main() {
   let firstId;
   let secondId;
   let serverProcess;
+  let firstSocket;
+  let secondSocket;
   try {
     const first = await users.createUser({ username: "ci_first_" + suffix, passwordHash: "ci-test-hash" });
     const second = await users.createUser({ username: "ci_second_" + suffix, passwordHash: "ci-test-hash" });
@@ -131,6 +134,37 @@ async function main() {
     const directoryResponse = await fetch(baseUrl + "/api/auth/users?q=" + encodeURIComponent(second.username), { headers: { Cookie: firstCookie } });
     assert.equal((await directoryResponse.json()).users.some(row => Number(row.id) === secondId), true);
 
+    function connectSocket(cookie) {
+      return new Promise((resolve, reject) => {
+        const socket = createSocket(baseUrl, {
+          transports: ["websocket"],
+          reconnection: false,
+          extraHeaders: { Cookie: cookie }
+        });
+        socket.once("connect", () => resolve(socket));
+        socket.once("connect_error", reject);
+      });
+    }
+    firstSocket = await connectSocket(firstCookie);
+    secondSocket = await connectSocket(secondCookie);
+    let senderGotRecipientEvent = false;
+    firstSocket.on("private message", () => { senderGotRecipientEvent = true; });
+    const recipientEvent = new Promise(resolve => secondSocket.once("private message", resolve));
+    const senderAck = new Promise(resolve => firstSocket.once("private message sent", resolve));
+    firstSocket.emit("private message", { to: second.username, text: "CI socket delivery test" });
+    const [receivedMessage, sentAck] = await Promise.all([recipientEvent, senderAck]);
+    assert.equal(receivedMessage.text, "CI socket delivery test");
+    assert.equal(receivedMessage.mine, false);
+    assert.equal(sentAck.text, "CI socket delivery test");
+    assert.equal(sentAck.mine, true);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    assert.equal(senderGotRecipientEvent, false, "Sender must not receive a duplicate recipient event.");
+
+    const historyPromise = new Promise(resolve => secondSocket.once("private history", resolve));
+    secondSocket.emit("get private history", { username: first.username });
+    const socketHistory = await historyPromise;
+    assert.equal(socketHistory.messages.some(row => row.text === "CI socket delivery test"), true);
+
     const reelsResponse = await fetch(baseUrl + "/api/reels?feed=explore", { headers: { Cookie: secondCookie } });
     const reelsData = await reelsResponse.json();
     assert.equal(reelsResponse.status, 200);
@@ -147,8 +181,10 @@ async function main() {
     await contacts.removeContact(firstId, secondId);
     assert.equal(await contacts.areContacts(firstId, secondId), false);
     assert.equal(await contacts.areContacts(secondId, firstId), false);
-    console.log("Neon repository integration tests passed for users, contacts, messaging, Reels, and Stories.");
+    console.log("Neon integration tests passed for two-account sessions, friends, Socket.IO messaging, Reels, and Stories.");
   } finally {
+    firstSocket?.disconnect();
+    secondSocket?.disconnect();
     if (serverProcess && serverProcess.exitCode === null) {
       serverProcess.kill("SIGTERM");
       await new Promise(resolve => {
