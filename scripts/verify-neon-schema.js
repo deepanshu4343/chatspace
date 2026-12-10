@@ -1,0 +1,71 @@
+"use strict";
+
+require("dotenv").config();
+const { Pool } = require("pg");
+
+if (!process.env.DATABASE_URL) {
+  console.error("DATABASE_URL is required. Set it in your environment, then run npm run verify:neon-schema.");
+  process.exit(1);
+}
+
+const required = {
+  users: ["id", "username", "email", "password_hash", "created_at", "email_verified", "phone", "google_id", "recovery_email", "pending_email"],
+  chat_sessions: ["sid", "sess", "expire"],
+  user_contacts: ["owner_id", "contact_id", "created_at", "archived", "pinned", "locked"],
+  private_messages: ["id", "sender_id", "recipient_id", "text", "created_at", "edited_at", "deleted_at", "reply_to"],
+  message_reactions: ["message_id", "user_id", "emoji"],
+  message_receipts: ["message_id", "user_id", "read_at"],
+  pinned_messages: ["message_id", "pinned_by", "pinned_at"],
+  chat_lock_pins: ["owner_id", "contact_id", "salt", "pin_hash"],
+  general_chat_messages: ["id", "user_id", "username", "text", "created_at"],
+  reels: ["id", "user_id", "video_url", "caption", "created_at", "status", "category", "comments_enabled", "hide_like_count"],
+  reel_likes: ["reel_id", "user_id", "created_at"],
+  reel_dislikes: ["reel_id", "user_id", "created_at"],
+  reel_comments: ["id", "reel_id", "user_id", "text", "created_at"],
+  reel_saves: ["reel_id", "user_id", "created_at"],
+  reel_views: ["reel_id", "user_id", "viewed_at"],
+  reel_promotions: ["reel_id", "extra_views", "updated_by", "updated_at"],
+  reel_reports: ["id", "reel_id", "user_id", "reason", "created_at", "status", "reviewed_at", "reviewed_by"],
+  reel_interest_events: ["user_id", "reel_id", "category", "event", "created_at"],
+  creator_follows: ["follower_id", "creator_id", "created_at"],
+  copyright_claims: ["id", "reel_id", "reporter_id", "claimant_name", "contact", "work_description", "details", "status", "created_at", "reviewed_at", "reviewed_by"],
+  stories: ["id", "user_id", "image_url", "caption", "created_at", "expires_at"],
+  story_views: ["story_id", "user_id", "viewed_at"]
+};
+
+async function main() {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 10000, max: 1 });
+  try {
+    const result = await pool.query(
+      "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=current_schema()"
+    );
+    const actual = new Map();
+    for (const row of result.rows) {
+      if (!actual.has(row.table_name)) actual.set(row.table_name, new Set());
+      actual.get(row.table_name).add(row.column_name);
+    }
+    const missing = [];
+    for (const [table, columns] of Object.entries(required)) {
+      const found = actual.get(table);
+      if (!found) {
+        missing.push(table + " (table missing)");
+        continue;
+      }
+      for (const column of columns) if (!found.has(column)) missing.push(table + "." + column);
+    }
+    if (missing.length) {
+      console.error("Neon schema verification failed. Missing required schema elements:");
+      for (const item of missing) console.error(" - " + item);
+      process.exitCode = 1;
+    } else {
+      console.log("Neon schema verification passed: all required ChatSpace tables and columns are present.");
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
+main().catch(error => {
+  console.error("Neon schema verification failed:", error.message);
+  process.exitCode = 1;
+});
