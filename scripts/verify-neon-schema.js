@@ -55,7 +55,7 @@ async function main() {
     }
     const uniqueIndexes = await pool.query(`
       SELECT t.relname AS table_name,
-             array_agg(a.attname ORDER BY k.ordinality) AS columns
+             array_to_string(array_agg(a.attname ORDER BY k.ordinality), ',') AS columns
         FROM pg_index i
         JOIN pg_class t ON t.oid=i.indrelid
         JOIN pg_namespace ns ON ns.oid=t.relnamespace
@@ -67,7 +67,7 @@ async function main() {
          AND i.indexprs IS NULL
        GROUP BY t.relname,i.indexrelid
     `);
-    const uniqueSignatures = new Set(uniqueIndexes.rows.map(row => row.table_name + ":" + row.columns.join(",")));
+    const uniqueSignatures = new Set(uniqueIndexes.rows.map(row => row.table_name + ":" + row.columns));
     const requiredUnique = [
       ["users", ["id"]], ["users", ["username"]],
       ["chat_sessions", ["sid"]],
