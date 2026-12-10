@@ -35,7 +35,7 @@ async function listConversation(firstId, secondId, limit = 200) {
          OR (sender_id=$2 AND recipient_id=$1)
       ORDER BY id DESC LIMIT $3\`,
     [firstId, secondId, limit]
-  ).then((rows) => rows.reverse());
+  ).then((rows) => rows.reverse().map(normalizeMessage));
 }
 
 async function serializeMessage(message, currentUserId) {
@@ -81,10 +81,10 @@ async function serializeMessage(message, currentUserId) {
 }
 
 async function updateMessageText(id, senderId, text, editedAt) {
-  return queryOne(
+  return normalizeMessage(await queryOne(
     "UPDATE private_messages SET text=$1,edited_at=$2 WHERE id=$3 AND sender_id=$4 RETURNING *",
     [text, editedAt, id, senderId]
-  );
+  ));
 }
 
 async function deleteMessage(id, senderId, deletedAt) {
