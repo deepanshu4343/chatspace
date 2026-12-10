@@ -12,6 +12,7 @@ const { queryOne, queryMany, query, initializeDatabase } = require("./postgres")
 const contacts = require("./repositories/contacts");
 const messages = require("./repositories/messages");
 const publicMessages = require("./repositories/public-messages");
+const reelsRouter = require("./routes/reels-postgres");
 
 if (!process.env.SESSION_SECRET) throw new Error("SESSION_SECRET is missing from Environment Variables");
 
@@ -20,6 +21,7 @@ app.set("trust proxy", 1);
 app.use(express.json({ limit: "10kb" }));
 app.use(sessionMiddleware);
 app.use("/api/auth", authRouter);
+app.use(reelsRouter);
 app.use("/public", express.static(path.join(__dirname, "public")));
 
 app.get("/", (req, res) => {
