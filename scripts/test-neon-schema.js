@@ -43,6 +43,14 @@ async function main() {
       );
     `);
 
+    const user = await pool.query(
+      "INSERT INTO users(username,password_hash) VALUES('migration-check','test-hash') RETURNING id"
+    );
+    await pool.query(
+      "INSERT INTO reels(user_id,video_url,created_at,comments_enabled,hide_like_count) VALUES($1,'https://example.test/reel.mp4',$2,1,0)",
+      [user.rows[0].id, Date.now()]
+    );
+
     const migration = fs.readFileSync(path.join(__dirname, "..", "migrations", "001_neon_schema.sql"), "utf8");
     await pool.query(migration);
     await pool.query(migration); // baseline must be safe to re-run
@@ -53,6 +61,11 @@ async function main() {
     const types = new Map(flags.rows.map(row => [row.column_name, row.data_type]));
     if (types.get("comments_enabled") !== "boolean" || types.get("hide_like_count") !== "boolean") {
       throw new Error("Reel flag columns were not migrated to BOOLEAN.");
+    }
+
+    const migratedFlags = await pool.query("SELECT comments_enabled,hide_like_count FROM reels WHERE user_id=$1", [user.rows[0].id]);
+    if (migratedFlags.rowCount !== 1 || migratedFlags.rows[0].comments_enabled !== true || migratedFlags.rows[0].hide_like_count !== false) {
+      throw new Error("Legacy Reel flag values were not preserved during type conversion.");
     }
 
     const preserved = await pool.query("SELECT sid FROM chat_sessions WHERE sid='keep-session'");
