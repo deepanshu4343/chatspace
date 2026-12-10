@@ -24,19 +24,19 @@ async function findUser(username) {
 }
 
 async function getMessage(messageId, userId) {
-  return queryOne(
+  return normalizeMessage(await queryOne(
     `SELECT * FROM private_messages
       WHERE id=$1 AND (sender_id=$2 OR recipient_id=$2)`,
     [messageId, userId]
-  );
+  ));
 }
 
 async function insertMessage(senderId, recipientId, text, createdAt, replyTo = null) {
-  return queryOne(
+  return normalizeMessage(await queryOne(
     `INSERT INTO private_messages(sender_id,recipient_id,text,created_at,reply_to)
      VALUES($1,$2,$3,$4,$5) RETURNING *`,
     [senderId, recipientId, text, createdAt, replyTo]
-  );
+  ));
 }
 
 async function listConversation(firstId, secondId, limit = 200) {
@@ -72,7 +72,7 @@ async function serializeMessage(message, currentUserId) {
     [message.id]
   );
   return {
-    id: row.id,
+    id: Number(row.id),
     from: row.sender_username,
     text: row.deleted_at ? "This message was deleted." : row.text,
     time: new Date(Number(row.created_at)).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
@@ -81,11 +81,11 @@ async function serializeMessage(message, currentUserId) {
     edited: Boolean(row.edited_at),
     deleted: Boolean(row.deleted_at),
     replyTo: row.reply_id ? {
-      id: row.reply_id,
+      id: Number(row.reply_id),
       text: row.reply_text,
       username: row.reply_sender_username || "User"
     } : null,
-    reactions,
+    reactions: reactions.map(reaction => ({ ...reaction, user_id: Number(reaction.user_id) })),
     read: row.is_read,
     pinned: row.is_pinned
   };
