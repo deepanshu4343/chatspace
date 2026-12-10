@@ -7,7 +7,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check auth.js && node --check reels.js"
+    "check": "node --check server.js && node --check auth.js && node --check reels.js && node --check postgres.js"
   },
   "keywords": [
     "chatspace",
