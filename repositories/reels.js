@@ -155,10 +155,21 @@ async function creatorOverview(userId) {
     queryMany("SELECT c.id,c.text,c.created_at,c.reel_id,r.caption,u.username FROM reel_comments c JOIN reels r ON r.id=c.reel_id JOIN users u ON u.id=c.user_id WHERE r.user_id=$1 ORDER BY c.created_at DESC LIMIT 100", [userId]),
     queryMany("SELECT COALESCE(r.category,'Other') AS category,COUNT(*) AS reels,COALESCE(SUM((SELECT COUNT(*) FROM reel_views v WHERE v.reel_id=r.id)),0) AS views FROM reels r WHERE r.user_id=$1 AND r.status='published' GROUP BY r.category ORDER BY views DESC", [userId])
   ]);
+  const numericSummary = {};
+  for (const key of ["reels", "views", "likes", "dislikes", "comments"]) {
+    numericSummary[key] = Number(summary[key] || 0);
+  }
+
   return {
-    summary: { ...summary, followers: Number(followers.n) },
-    videos: videos.map(normalize), dailyViews: dailyViews.map(normalize),
-    recentComments: recentComments.map(normalize), categories: categories.map(normalize)
+    summary: { ...numericSummary, followers: Number(followers.n || 0) },
+    videos: videos.map(normalize),
+    dailyViews: dailyViews.map(row => ({ ...row, views: Number(row.views || 0) })),
+    recentComments: recentComments.map(normalize),
+    categories: categories.map(row => ({
+      ...row,
+      reels: Number(row.reels || 0),
+      views: Number(row.views || 0)
+    }))
   };
 }
 
