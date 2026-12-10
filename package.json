@@ -7,8 +7,9 @@
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check auth.js && node --check reels.js && node --check postgres.js && node --check repositories/users.js && node --check auth-postgres.js && node --check repositories/contacts.js && node --check repositories/messages.js && node --check repositories/public-messages.js && node --check repositories/reels.js && node --check repositories/stories.js && node --check routes/reels-postgres.js && node --check scripts/verify-neon-schema.js",
-    "verify:neon-schema": "node scripts/verify-neon-schema.js"
+    "check": "node --check server.js && node --check auth.js && node --check reels.js && node --check postgres.js && node --check repositories/users.js && node --check auth-postgres.js && node --check repositories/contacts.js && node --check repositories/messages.js && node --check repositories/public-messages.js && node --check repositories/reels.js && node --check repositories/stories.js && node --check routes/reels-postgres.js && node --check scripts/verify-neon-schema.js && node --check scripts/test-neon-schema.js",
+    "verify:neon-schema": "node scripts/verify-neon-schema.js",
+    "test:neon-schema": "node scripts/test-neon-schema.js"
   },
   "keywords": [
     "chatspace",
