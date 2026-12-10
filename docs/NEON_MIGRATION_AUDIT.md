@@ -13,13 +13,15 @@ Status: core account, friends, and messaging paths have been ported on the isola
 - PostgreSQL Reels and Stories route module added at `routes/reels-postgres.js` and mounted by the new server, including feed, publish/upload, reactions, comments, follows, creator analytics, moderation, copyright claims, story listing/upload/views/deletion.
 - Reels/Stories route module is included in the JavaScript syntax-check script.
 - Mutual contact removal now removes both sides and associated chat-lock PIN records in one transaction.
+- A read-only Neon schema verifier is available with `npm run verify:neon-schema`; it checks required tables/columns, including the existing `chat_sessions` table, without changing data.
+- GitHub Actions syntax/dependency check passed on commit `7e9a2a57e125896934d48b562a9bf8e4aca3c032`.
 - PostgreSQL creator-follow reel counts are normalized to numbers.
 
 ## Important remaining work
 
-1. Reels and Stories are now mounted through the PostgreSQL route module, but route behavior still needs automated and browser integration tests.
+1. Reels and Stories are mounted through the PostgreSQL route module, but route behavior still needs automated and browser integration tests.
 2. The old `auth.js` and `reels.js` files still contain SQLite implementations. The new server does not import them, but they should be clearly marked legacy or removed only after checking every other import and frontend dependency.
-3. Run integration tests against a disposable Neon database for signup/login/session persistence, username search, mutual contact creation, private-message delivery/history, reactions, receipts, and chat locks.
+3. Run `npm run verify:neon-schema` against the target Neon branch, then run integration tests against a disposable Neon database for signup/login/session persistence, username search, mutual contact creation/removal, private-message delivery/history, reactions, receipts, and chat locks.
 4. Verify the exact existing Neon schema, especially manually-created tables and constraints, against every repository query.
 5. Run a two-account browser test (both accounts logged in from separate browser profiles) before production cutover.
 6. Confirm Render environment variables and deployment behavior without exposing secrets. Do not change the live service until all preceding checks pass.
