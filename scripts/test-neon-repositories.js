@@ -79,12 +79,10 @@ async function main() {
     assert.equal(await reels.reviewCopyrightClaim(claim.id, firstId, "reject"), true);
     assert.equal(await reels.reviewReelReport(report.id, firstId, "dismiss"), true);
     await reels.updatePromotionalViews(reel.id, 10, firstId);
-    assert.equal(await reels.softDeleteReel(reel.id, firstId) !== null, true);
 
     const story = await stories.create(firstId, "https://example.test/ci.jpg", "CI story");
     assert.equal((await stories.listActive(secondId)).some(row => row.id === story.id), true);
     assert.ok(await stories.markViewed(story.id, secondId));
-    assert.equal(await stories.remove(story.id, firstId) !== null, true);
 
     const port = crypto.randomInt(32000, 45000);
     const baseUrl = "http://127.0.0.1:" + port;
@@ -134,10 +132,18 @@ async function main() {
     assert.equal((await directoryResponse.json()).users.some(row => Number(row.id) === secondId), true);
 
     const reelsResponse = await fetch(baseUrl + "/api/reels?feed=explore", { headers: { Cookie: secondCookie } });
+    const reelsData = await reelsResponse.json();
     assert.equal(reelsResponse.status, 200);
+    assert.equal(reelsData.reels.some(row => Number(row.id) === Number(reel.id)), true);
+    const commentsResponse = await fetch(baseUrl + "/api/reels/" + reel.id + "/comments", { headers: { Cookie: secondCookie } });
+    assert.equal((await commentsResponse.json()).disabled, true);
     const storiesResponse = await fetch(baseUrl + "/api/stories", { headers: { Cookie: secondCookie } });
+    const storiesData = await storiesResponse.json();
     assert.equal(storiesResponse.status, 200);
+    assert.equal(storiesData.stories.some(row => row.id === story.id), true);
 
+    assert.equal(await reels.softDeleteReel(reel.id, firstId) !== null, true);
+    assert.equal(await stories.remove(story.id, firstId) !== null, true);
     await contacts.removeContact(firstId, secondId);
     assert.equal(await contacts.areContacts(firstId, secondId), false);
     assert.equal(await contacts.areContacts(secondId, firstId), false);
