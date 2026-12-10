@@ -1,6 +1,17 @@
 "use strict";
 
-const { query, queryOne, queryMany } = require("../postgres");
+const { query, queryOne, queryMany, transaction } = require("../postgres");
+
+function normalizeMessage(row) {
+  if (!row) return null;
+  for (const key of ["id", "sender_id", "recipient_id", "reply_to"]) {
+    if (row[key] !== undefined && row[key] !== null) row[key] = Number(row[key]);
+  }
+  for (const key of ["created_at", "edited_at", "deleted_at"]) {
+    if (row[key] !== undefined && row[key] !== null) row[key] = Number(row[key]);
+  }
+  return row;
+}
 
 async function findUser(username) {
   if (typeof username !== "string") return null;
@@ -127,16 +138,22 @@ async function markRead(senderId, recipientId, upToId, readAt) {
 }
 
 async function togglePinned(messageId, userId, pinnedAt) {
-  const existing = await queryOne("SELECT message_id FROM pinned_messages WHERE message_id=$1", [messageId]);
-  if (existing) {
-    await query("DELETE FROM pinned_messages WHERE message_id=$1", [messageId]);
-    return false;
-  }
-  await query(
-    "INSERT INTO pinned_messages(message_id,pinned_by,pinned_at) VALUES($1,$2,$3)",
-    [messageId, userId, pinnedAt]
-  );
-  return true;
+  return transaction(async client => {
+    const existing = await client.query(
+      "SELECT message_id FROM pinned_messages WHERE message_id=$1 FOR UPDATE",
+      [messageId]
+    );
+    if (existing.rowCount) {
+      await client.query("DELETE FROM pinned_messages WHERE message_id=$1", [messageId]);
+      return false;
+    }
+    await client.query(
+      "INSERT INTO pinned_messages(message_id,pinned_by,pinned_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+      [messageId, userId, pinnedAt]
+    );
+    const current = await client.query("SELECT message_id FROM pinned_messages WHERE message_id=$1", [messageId]);
+    return current.rowCount > 0;
+  });
 }
 
 module.exports = {
