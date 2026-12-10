@@ -36,7 +36,7 @@ async function sendEmail(to, subject, text) {
   const response = await fetch("https://email59.com/v1/send", {
     method: "POST",
     headers: {
-      Authorization: \`Bearer \${process.env.EMAIL59_KEY}\`,
+      Authorization: `Bearer ${process.env.EMAIL59_KEY}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify({ from: "chatspace", to, subject, text })
@@ -134,7 +134,7 @@ router.post("/google", async (req, res) => {
         let username = "";
         for (let i = 0; i < 30; i++) {
           const base = email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").slice(0, 14) || "user";
-          const candidate = \`\${base}_\${crypto.randomInt(1000, 99999)}\`.slice(0, 20);
+          const candidate = `${base}_${crypto.randomInt(1000, 99999)}`.slice(0, 20);
           if (!(await users.findByUsername(candidate))) { username = candidate; break; }
         }
         if (!username) throw new Error("Could not generate unique username");
@@ -172,16 +172,16 @@ router.post("/signup", async (req, res) => {
       verificationHash: hashToken(token),
       verificationExpires: Date.now() + 30 * 60 * 1000
     });
-    const link = \`\${baseUrl()}/api/auth/verify?token=\${encodeURIComponent(token)}\`;
+    const link = `${baseUrl()}/api/auth/verify?token=${encodeURIComponent(token)}`;
     try {
       await sendEmail(email, "Verify your ChatSpace account",
-        \`Hi \${username},
+        `Hi ${username},
 
 Verify your email using this link (valid for 30 minutes):
 
-\${link}
+${link}
 
-If you did not create this account, ignore this email.\`);
+If you did not create this account, ignore this email.`);
     } catch (mailError) {
       await users.deleteUnverifiedUserByEmail(email);
       console.error("Verification email error:", mailError.message);
@@ -228,16 +228,16 @@ router.post("/forgot-password", async (req, res) => {
     if (user) {
       const token = makeToken();
       await query("UPDATE users SET reset_hash=$1, reset_expires=$2 WHERE id=$3", [hashToken(token), Date.now()+15*60*1000, user.id]);
-      const link = \`\${baseUrl()}/?reset=\${token}\`;
+      const link = `${baseUrl()}/?reset=${token}`;
       try {
         await sendEmail(user.email, "Reset your ChatSpace password",
-          \`Hi \${user.username},
+          `Hi ${user.username},
 
 Reset your password using this link (valid for 15 minutes):
 
-\${link}
+${link}
 
-If you did not request this, ignore this email.\`);
+If you did not request this, ignore this email.`);
       } catch (mailError) { console.error("Password reset email error:", mailError.message); }
     }
     res.json({ message: "Agar is email par verified account hai, reset link bhej diya jayega." });
@@ -306,14 +306,14 @@ router.post("/change-email", requireAuth, async (req, res) => {
   const token = makeToken();
   await query("UPDATE users SET pending_email=$1,pending_email_hash=$2,pending_email_expires=$3 WHERE id=$4", [email,hashToken(token),Date.now()+30*60*1000,userId]);
   try {
-    const link = \`\${baseUrl()}/api/auth/verify-change-email?token=\${encodeURIComponent(token)}\`;
-    await sendEmail(email,"Verify your new ChatSpace email",\`You requested to change your ChatSpace email.
+    const link = `${baseUrl()}/api/auth/verify-change-email?token=${encodeURIComponent(token)}`;
+    await sendEmail(email,"Verify your new ChatSpace email",`You requested to change your ChatSpace email.
 
 Verify the new address using this link (valid for 30 minutes):
 
-\${link}
+${link}
 
-If you did not request this change, ignore this email.\`);
+If you did not request this change, ignore this email.`);
     res.json({ message: "Verification link sent to your new email address." });
   } catch (error) {
     await query("UPDATE users SET pending_email=NULL,pending_email_hash=NULL,pending_email_expires=NULL WHERE id=$1",[userId]);
@@ -344,12 +344,12 @@ router.post("/add-recovery-email", requireAuth, async (req,res) => {
   const token=makeToken();
   await query("UPDATE users SET recovery_email=$1,recovery_email_verified=FALSE,recovery_verification_hash=$2,recovery_verification_expires=$3 WHERE id=$4",[email,hashToken(token),Date.now()+30*60*1000,userId]);
   try {
-    const link=\`\${baseUrl()}/api/auth/verify-recovery-email?token=\${encodeURIComponent(token)}\`;
-    await sendEmail(email,"Verify your ChatSpace recovery email",\`Verify this address as your ChatSpace recovery email using this link (valid for 30 minutes):
+    const link=`${baseUrl()}/api/auth/verify-recovery-email?token=${encodeURIComponent(token)}`;
+    await sendEmail(email,"Verify your ChatSpace recovery email",`Verify this address as your ChatSpace recovery email using this link (valid for 30 minutes):
 
-\${link}
+${link}
 
-If you did not request this, ignore this email.\`);
+If you did not request this, ignore this email.`);
     res.json({message:"Recovery email verification link sent."});
   } catch(error) {
     await query("UPDATE users SET recovery_email=NULL,recovery_email_verified=FALSE,recovery_verification_hash=NULL,recovery_verification_expires=NULL WHERE id=$1",[userId]);
