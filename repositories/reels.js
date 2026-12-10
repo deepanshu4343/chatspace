@@ -162,9 +162,15 @@ async function creatorOverview(userId) {
 
   return {
     summary: { ...numericSummary, followers: Number(followers.n || 0) },
-    videos: videos.map(normalize),
+    videos: videos.map(row => {
+      const item = normalize(row);
+      for (const key of ["views", "likes", "dislikes", "comments"]) item[key] = Number(item[key] || 0);
+      item.comments_enabled = Number(item.comments_enabled) !== 0;
+      item.hide_like_count = Boolean(item.hide_like_count);
+      return item;
+    }),
     dailyViews: dailyViews.map(row => ({ ...row, views: Number(row.views || 0) })),
-    recentComments: recentComments.map(normalize),
+    recentComments: recentComments.map(row => normalize(row)),
     categories: categories.map(row => ({
       ...row,
       reels: Number(row.reels || 0),
