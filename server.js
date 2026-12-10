@@ -119,7 +119,7 @@ app.post("/api/chat/unlock", requireAuth, async (req, res) => {
     const pin = typeof req.body?.pin === "string" ? req.body.pin : "";
     const ownerId = Number(req.session.user.id);
     if (!Number.isSafeInteger(contactId)) return res.status(400).json({ error: "Invalid contact." });
-    if (!/^\\d{4,8}$/.test(pin)) return res.status(400).json({ error: "Enter your 4–8 digit chat PIN." });
+    if (!/^\d{4,8}$/.test(pin)) return res.status(400).json({ error: "Enter your 4–8 digit chat PIN." });
     const record = await contacts.getChatPin(ownerId, contactId);
     if (!record) return res.status(404).json({ error: "This chat is not locked." });
     const candidate = crypto.scryptSync(pin, record.salt, 64);
@@ -174,7 +174,7 @@ async function getAllowedOther(userId, username) {
   return { id: Number(other.id), username: other.username };
 }
 async function pinIsValid(ownerId, contactId, pin) {
-  if (typeof pin !== "string" || !/^\\d{4,8}$/.test(pin)) return false;
+  if (typeof pin !== "string" || !/^\d{4,8}$/.test(pin)) return false;
   const record = await contacts.getChatPin(ownerId, contactId);
   if (!record) return false;
   const candidate = crypto.scryptSync(pin, record.salt, 64);
