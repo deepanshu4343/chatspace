@@ -14,6 +14,13 @@ const publicMessages = require("../repositories/public-messages");
 const reels = require("../repositories/reels");
 const stories = require("../repositories/stories");
 
+function withTimeout(promise, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(label)), 10000);
+    promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+  });
+}
+
 async function main() {
   const suffix = crypto.randomBytes(5).toString("hex");
   let firstId;
@@ -152,7 +159,7 @@ async function main() {
     const recipientEvent = new Promise(resolve => secondSocket.once("private message", resolve));
     const senderAck = new Promise(resolve => firstSocket.once("private message sent", resolve));
     firstSocket.emit("private message", { to: second.username, text: "CI socket delivery test" });
-    const [receivedMessage, sentAck] = await Promise.all([recipientEvent, senderAck]);
+    const [receivedMessage, sentAck] = await withTimeout(Promise.all([recipientEvent, senderAck]), "Socket.IO private message delivery timed out.");
     assert.equal(receivedMessage.text, "CI socket delivery test");
     assert.equal(receivedMessage.mine, false);
     assert.equal(sentAck.text, "CI socket delivery test");
@@ -162,7 +169,7 @@ async function main() {
 
     const historyPromise = new Promise(resolve => secondSocket.once("private history", resolve));
     secondSocket.emit("get private history", { username: first.username });
-    const socketHistory = await historyPromise;
+    const socketHistory = await withTimeout(historyPromise, "Socket.IO private history timed out.");
     assert.equal(socketHistory.messages.some(row => row.text === "CI socket delivery test"), true);
 
     const reelsResponse = await fetch(baseUrl + "/api/reels?feed=explore", { headers: { Cookie: secondCookie } });
