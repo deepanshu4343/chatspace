@@ -49,6 +49,6 @@ jobs:
       - name: Install dependencies
         run: npm install --no-package-lock
       - name: Test idempotent Neon schema migration
-        run: npm run test:neon-schema
+        run: npm run test:neon-schema && npm run test:neon-repositories
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/chatspace_test
