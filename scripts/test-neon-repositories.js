@@ -43,8 +43,10 @@ async function main() {
     assert.equal((await publicMessages.listRecent()).some(row => row.id === publicMessage.id), true);
 
     const reel = await reels.createReel(firstId, "https://example.test/ci.mp4", "CI reel", "Education");
-    assert.equal((await reels.listFeed(secondId, "explore")).some(row => Number(row.id) === Number(reel.id)), true);
-    assert.equal((await reels.serializeReel(reel, secondId)).creator, first.username);
+    const feedRows = await reels.listFeed(secondId, "explore");
+    const feedReel = feedRows.find(row => Number(row.id) === Number(reel.id));
+    assert.ok(feedReel);
+    assert.equal((await reels.serializeReel(feedReel, secondId)).creator, first.username);
     await reels.toggleReaction("reel_likes", reel.id, secondId, "reel_dislikes", "like", "Education");
     assert.equal(await reels.recordView(reel.id, secondId, "Education"), 1);
     const comment = await reels.addComment(reel.id, secondId, "CI comment");
