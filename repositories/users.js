@@ -27,7 +27,7 @@ async function findByIdentifier(identifier, email, phone) {
 
 async function searchUsers(search, limit = 100) {
   if (search) {
-    return queryMany(
+    const rows = await queryMany(
       `SELECT id, username
          FROM users
         WHERE username ILIKE $1
@@ -35,12 +35,14 @@ async function searchUsers(search, limit = 100) {
         LIMIT $2`,
       [`%${search}%`, limit]
     );
+    return rows.map(row => ({ ...row, id: Number(row.id) }));
   }
 
-  return queryMany(
+  const rows = await queryMany(
     "SELECT id, username FROM users ORDER BY LOWER(username) LIMIT $1",
     [limit]
   );
+  return rows.map(row => ({ ...row, id: Number(row.id) }));
 }
 
 async function createUser({
