@@ -3,7 +3,7 @@
 const { query, queryOne, queryMany, transaction } = require("../postgres");
 
 async function listContacts(ownerId) {
-  return queryMany(
+  const rows = await queryMany(
     \`SELECT u.id, u.username, c.archived, c.pinned, c.locked
        FROM user_contacts c
        JOIN users u ON u.id = c.contact_id
@@ -11,6 +11,7 @@ async function listContacts(ownerId) {
       ORDER BY c.pinned DESC, LOWER(u.username)\`,
     [ownerId]
   );
+  return rows.map(row => ({ ...row, id: Number(row.id), archived: Boolean(row.archived), pinned: Boolean(row.pinned), locked: Boolean(row.locked) }));
 }
 
 async function areContacts(firstId, secondId) {
