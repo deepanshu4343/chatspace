@@ -1,0 +1,388 @@
+"use strict";
+
+require("dotenv").config();
+
+const express = require("express");
+const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
+const session = require("express-session");
+const { OAuth2Client } = require("google-auth-library");
+const { query, queryOne, queryMany } = require("./postgres");
+const users = require("./repositories/users");
+
+const router = express.Router();
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const makeToken = () => crypto.randomBytes(32).toString("hex");
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+
+function normalizePhone(value) {
+  let phone = String(value || "").replace(/[\s\-()]/g, "");
+  if (phone.startsWith("+91")) phone = phone.slice(3);
+  else if (phone.startsWith("91") && phone.length === 12) phone = phone.slice(2);
+  return /^\d{10}$/.test(phone) ? phone : "";
+}
+
+function baseUrl() {
+  return (process.env.BASE_URL || "https://chatspace-5rs3.onrender.com").replace(/\/$/, "");
+}
+
+function validEmail(email) {
+  return typeof email === "string" && email.length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+async function sendEmail(to, subject, text) {
+  if (!process.env.EMAIL59_KEY) throw new Error("EMAIL59_KEY is missing");
+  const response = await fetch("https://email59.com/v1/send", {
+    method: "POST",
+    headers: {
+      Authorization: \`Bearer \${process.env.EMAIL59_KEY}\`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ from: "chatspace", to, subject, text })
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(JSON.stringify(result));
+  return result;
+}
+
+function createLoginSession(req, user) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((error) => {
+      if (error) return reject(error);
+      req.session.user = { id: Number(user.id), username: user.username };
+      req.session.save((saveError) => saveError ? reject(saveError) : resolve());
+    });
+  });
+}
+
+const PgSession = require("connect-pg-simple")(session);
+const sessionStore = new PgSession({
+  conString: process.env.DATABASE_URL,
+  tableName: "chat_sessions",
+  createTableIfMissing: false,
+  pruneSessionInterval: 15
+});
+
+const sessionMiddleware = session({
+  name: "chat.sid",
+  secret: process.env.SESSION_SECRET,
+  store: sessionStore,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 7 * 24 * 60 * 60 * 1000
+  }
+});
+
+async function requireAuth(req, res, next) {
+  try {
+    const username = req.session?.user?.username;
+    if (!username) return res.status(401).json({ error: "Please log in first." });
+    const user = await users.findByUsername(username);
+    if (!user) return res.status(401).json({ error: "Please log in first." });
+    req.session.user = { id: Number(user.id), username: user.username };
+    next();
+  } catch (error) {
+    console.error("PostgreSQL auth middleware:", error.message);
+    res.status(503).json({ error: "Account service temporarily unavailable." });
+  }
+}
+
+router.get("/users", requireAuth, async (req, res) => {
+  try {
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 40) : "";
+    const found = await users.searchUsers(q);
+    res.json({ users: found.filter((u) => Number(u.id) !== Number(req.session.user.id)) });
+  } catch (error) {
+    console.error("Friend directory error:", error.message);
+    res.status(500).json({ error: "Could not search users." });
+  }
+});
+
+router.get("/me", (req, res) => {
+  if (!req.session?.user) return res.status(401).json({ error: "Please log in." });
+  res.json({ user: req.session.user });
+});
+
+router.post("/google", async (req, res) => {
+  try {
+    if (!process.env.GOOGLE_CLIENT_ID) return res.status(500).json({ error: "Google Sign-In is not configured." });
+    const credential = typeof req.body.credential === "string" ? req.body.credential : "";
+    if (!credential) return res.status(400).json({ error: "Google credential missing." });
+    const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID });
+    const payload = ticket.getPayload();
+    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+      return res.status(401).json({ error: "Google account could not be verified." });
+    }
+    const email = payload.email.trim().toLowerCase();
+    let user = await queryOne("SELECT * FROM users WHERE google_id = $1", [payload.sub]);
+    if (!user) {
+      user = await queryOne("SELECT * FROM users WHERE LOWER(email) = LOWER($1)", [email]);
+      if (user?.google_id && user.google_id !== payload.sub) {
+        return res.status(409).json({ error: "This email is linked to another Google account." });
+      }
+      if (user) {
+        user = await queryOne(
+          "UPDATE users SET google_id = $1, email_verified = TRUE WHERE id = $2 RETURNING *",
+          [payload.sub, user.id]
+        );
+      } else {
+        let username = "";
+        for (let i = 0; i < 30; i++) {
+          const base = email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").slice(0, 14) || "user";
+          const candidate = \`\${base}_\${crypto.randomInt(1000, 99999)}\`.slice(0, 20);
+          if (!(await users.findByUsername(candidate))) { username = candidate; break; }
+        }
+        if (!username) throw new Error("Could not generate unique username");
+        const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12);
+        user = await users.createUser({ username, email, passwordHash, emailVerified: true, googleId: payload.sub });
+      }
+    }
+    await createLoginSession(req, user);
+    res.json({ message: "Google Sign-In successful.", user: { id: Number(user.id), username: user.username } });
+  } catch (error) {
+    console.error("Google Sign-In error:", error.message);
+    res.status(401).json({ error: "Google Sign-In failed. Please try again." });
+  }
+});
+
+router.post("/signup", async (req, res) => {
+  try {
+    const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const phone = normalizePhone(req.body.phone);
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) return res.status(400).json({ error: "Username 3-20 characters ka hona chahiye." });
+    if (!validEmail(email)) return res.status(400).json({ error: "Valid email address enter karo." });
+    if (req.body.phone && !phone) return res.status(400).json({ error: "Valid 10-digit Indian mobile number enter karo." });
+    if (password.length < 8 || password.length > 72) return res.status(400).json({ error: "Password 8 se 72 characters ka hona chahiye." });
+    const exists = await queryOne(
+      "SELECT id FROM users WHERE LOWER(username)=LOWER($1) OR LOWER(email)=LOWER($2) OR phone=$3",
+      [username, email, phone || null]
+    );
+    if (exists) return res.status(409).json({ error: "Username, email ya mobile number already registered hai." });
+    const token = makeToken();
+    const passwordHash = await bcrypt.hash(password, 12);
+    await users.createUser({
+      username, email, phone, passwordHash,
+      verificationHash: hashToken(token),
+      verificationExpires: Date.now() + 30 * 60 * 1000
+    });
+    const link = \`\${baseUrl()}/api/auth/verify?token=\${encodeURIComponent(token)}\`;
+    try {
+      await sendEmail(email, "Verify your ChatSpace account",
+        \`Hi \${username},
+
+Verify your email using this link (valid for 30 minutes):
+
+\${link}
+
+If you did not create this account, ignore this email.\`);
+    } catch (mailError) {
+      await users.deleteUnverifiedUserByEmail(email);
+      console.error("Verification email error:", mailError.message);
+      return res.status(500).json({ error: "Verification email nahi bhej paaye. Email address check karo." });
+    }
+    res.status(201).json({ message: "Account bana diya! Email mein verification link check karo." });
+  } catch (error) {
+    console.error("Signup error:", error.message);
+    res.status(500).json({ error: "Signup fail hua. Dobara try karo." });
+  }
+});
+
+router.get("/verify", async (req, res) => {
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  if (!token) return res.status(400).json({ error: "Verification token missing hai." });
+  const user = await queryOne("SELECT id FROM users WHERE verification_hash=$1 AND verification_expires>$2", [hashToken(token), Date.now()]);
+  if (!user) return res.status(400).json({ error: "Verification link invalid ya expire ho gaya." });
+  await query("UPDATE users SET email_verified=TRUE, verification_hash=NULL, verification_expires=NULL WHERE id=$1", [user.id]);
+  res.json({ message: "Email verified! Ab login kar sakte ho." });
+});
+
+router.post("/login", async (req, res) => {
+  try {
+    const identifier = typeof req.body.identifier === "string" ? req.body.identifier.trim() :
+      typeof req.body.username === "string" ? req.body.username.trim() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    if (!identifier || !password) return res.status(400).json({ error: "Username, email ya mobile number aur password enter karo." });
+    const user = await users.findByIdentifier(identifier, identifier.toLowerCase(), normalizePhone(identifier));
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      return res.status(401).json({ error: "Login details ya password galat hain." });
+    }
+    await createLoginSession(req, user);
+    res.json({ user: { id: Number(user.id), username: user.username } });
+  } catch (error) {
+    console.error("Login error:", error.message);
+    res.status(500).json({ error: "Login fail hua. Dobara try karo." });
+  }
+});
+
+router.post("/forgot-password", async (req, res) => {
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  try {
+    const user = await queryOne("SELECT id, username, email FROM users WHERE LOWER(email)=LOWER($1) AND email_verified=TRUE", [email]);
+    if (user) {
+      const token = makeToken();
+      await query("UPDATE users SET reset_hash=$1, reset_expires=$2 WHERE id=$3", [hashToken(token), Date.now()+15*60*1000, user.id]);
+      const link = \`\${baseUrl()}/?reset=\${token}\`;
+      try {
+        await sendEmail(user.email, "Reset your ChatSpace password",
+          \`Hi \${user.username},
+
+Reset your password using this link (valid for 15 minutes):
+
+\${link}
+
+If you did not request this, ignore this email.\`);
+      } catch (mailError) { console.error("Password reset email error:", mailError.message); }
+    }
+    res.json({ message: "Agar is email par verified account hai, reset link bhej diya jayega." });
+  } catch (error) {
+    console.error("Forgot password error:", error.message);
+    res.status(500).json({ error: "Request process nahi ho saki." });
+  }
+});
+
+router.post("/reset-password", async (req, res) => {
+  try {
+    const token = typeof req.body.token === "string" ? req.body.token : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    if (password.length < 8 || password.length > 72) return res.status(400).json({ error: "Naya password 8 se 72 characters ka hona chahiye." });
+    const user = await queryOne("SELECT id FROM users WHERE reset_hash=$1 AND reset_expires>$2", [hashToken(token), Date.now()]);
+    if (!user) return res.status(400).json({ error: "Reset link invalid ya expire ho gaya." });
+    const passwordHash = await bcrypt.hash(password, 12);
+    await query("UPDATE users SET password_hash=$1, reset_hash=NULL, reset_expires=NULL WHERE id=$2", [passwordHash, user.id]);
+    res.json({ message: "Password reset ho gaya! Ab naye password se login karo." });
+  } catch (error) {
+    console.error("Reset password error:", error.message);
+    res.status(500).json({ error: "Password reset nahi ho paaya." });
+  }
+});
+
+router.post("/logout", (req, res) => {
+  if (!req.session) return res.json({ message: "Logged out." });
+  req.session.destroy((error) => {
+    if (error) return res.status(500).json({ error: "Logout fail hua." });
+    res.clearCookie("chat.sid");
+    res.json({ message: "Logged out." });
+  });
+});
+
+router.get("/settings", requireAuth, async (req, res) => {
+  const user = await queryOne(
+    "SELECT id, username, email, email_verified, phone, recovery_email, recovery_email_verified, created_at FROM users WHERE id=$1",
+    [req.session.user.id]
+  );
+  if (!user) return res.status(404).json({ error: "Account not found." });
+  res.json({ user });
+});
+
+router.post("/change-username", requireAuth, async (req, res) => {
+  const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
+  if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) return res.status(400).json({ error: "Username must be 3-20 characters and use only letters, numbers or underscores." });
+  const existing = await queryOne("SELECT id FROM users WHERE LOWER(username)=LOWER($1) AND id<>$2", [username, req.session.user.id]);
+  if (existing) return res.status(409).json({ error: "That username is already taken." });
+  await query("UPDATE users SET username=$1 WHERE id=$2", [username, req.session.user.id]);
+  req.session.user.username = username;
+  req.session.save((error) => {
+    if (error) return res.status(500).json({ error: "Could not update session." });
+    res.json({ message: "Username updated successfully.", username });
+  });
+});
+
+router.post("/change-email", requireAuth, async (req, res) => {
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  if (!validEmail(email)) return res.status(400).json({ error: "Enter a valid email address." });
+  const userId = req.session.user.id;
+  const user = await queryOne("SELECT email FROM users WHERE id=$1", [userId]);
+  if (!user) return res.status(404).json({ error: "Account not found." });
+  if (email === user.email) return res.status(400).json({ error: "This is already your current email." });
+  const conflict = await queryOne("SELECT id FROM users WHERE (LOWER(email)=LOWER($1) OR LOWER(recovery_email)=LOWER($1)) AND id<>$2", [email,userId]);
+  if (conflict) return res.status(409).json({ error: "This email is already associated with another account." });
+  const token = makeToken();
+  await query("UPDATE users SET pending_email=$1,pending_email_hash=$2,pending_email_expires=$3 WHERE id=$4", [email,hashToken(token),Date.now()+30*60*1000,userId]);
+  try {
+    const link = \`\${baseUrl()}/api/auth/verify-change-email?token=\${encodeURIComponent(token)}\`;
+    await sendEmail(email,"Verify your new ChatSpace email",\`You requested to change your ChatSpace email.
+
+Verify the new address using this link (valid for 30 minutes):
+
+\${link}
+
+If you did not request this change, ignore this email.\`);
+    res.json({ message: "Verification link sent to your new email address." });
+  } catch (error) {
+    await query("UPDATE users SET pending_email=NULL,pending_email_hash=NULL,pending_email_expires=NULL WHERE id=$1",[userId]);
+    console.error("Change email error:",error.message);
+    res.status(500).json({ error: "Could not send the verification email." });
+  }
+});
+
+router.get("/verify-change-email", async (req,res) => {
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  const user = await queryOne("SELECT id,pending_email FROM users WHERE pending_email_hash=$1 AND pending_email_expires>$2",[hashToken(token),Date.now()]);
+  if (!user) return res.status(400).send("This email verification link is invalid or expired.");
+  const conflict = await queryOne("SELECT id FROM users WHERE (LOWER(email)=LOWER($1) OR LOWER(recovery_email)=LOWER($1)) AND id<>$2",[user.pending_email,user.id]);
+  if (conflict) return res.status(409).send("This email is already associated with another account. Please contact support.");
+  await query("UPDATE users SET email=pending_email,email_verified=TRUE,pending_email=NULL,pending_email_hash=NULL,pending_email_expires=NULL WHERE id=$1",[user.id]);
+  res.send("Your ChatSpace email has been updated and verified. You can return to ChatSpace.");
+});
+
+router.post("/add-recovery-email", requireAuth, async (req,res) => {
+  const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  if (!validEmail(email)) return res.status(400).json({ error: "Enter a valid recovery email." });
+  const userId = req.session.user.id;
+  const user = await queryOne("SELECT email FROM users WHERE id=$1",[userId]);
+  if (!user) return res.status(404).json({ error: "Account not found." });
+  if (email === user.email) return res.status(400).json({ error: "Recovery email must be different from your main email." });
+  const conflict = await queryOne("SELECT id FROM users WHERE (LOWER(email)=LOWER($1) OR LOWER(recovery_email)=LOWER($1)) AND id<>$2",[email,userId]);
+  if (conflict) return res.status(409).json({ error: "This email is already associated with another account." });
+  const token=makeToken();
+  await query("UPDATE users SET recovery_email=$1,recovery_email_verified=FALSE,recovery_verification_hash=$2,recovery_verification_expires=$3 WHERE id=$4",[email,hashToken(token),Date.now()+30*60*1000,userId]);
+  try {
+    const link=\`\${baseUrl()}/api/auth/verify-recovery-email?token=\${encodeURIComponent(token)}\`;
+    await sendEmail(email,"Verify your ChatSpace recovery email",\`Verify this address as your ChatSpace recovery email using this link (valid for 30 minutes):
+
+\${link}
+
+If you did not request this, ignore this email.\`);
+    res.json({message:"Recovery email verification link sent."});
+  } catch(error) {
+    await query("UPDATE users SET recovery_email=NULL,recovery_email_verified=FALSE,recovery_verification_hash=NULL,recovery_verification_expires=NULL WHERE id=$1",[userId]);
+    console.error("Recovery email error:",error.message);
+    res.status(500).json({error:"Could not send the recovery email."});
+  }
+});
+
+router.get("/verify-recovery-email", async (req,res) => {
+  const token=typeof req.query.token==="string"?req.query.token:"";
+  const user=await queryOne("SELECT id,recovery_email FROM users WHERE recovery_verification_hash=$1 AND recovery_verification_expires>$2",[hashToken(token),Date.now()]);
+  if(!user) return res.status(400).send("This recovery email verification link is invalid or expired.");
+  const conflict=await queryOne("SELECT id FROM users WHERE (LOWER(email)=LOWER($1) OR LOWER(recovery_email)=LOWER($1)) AND id<>$2",[user.recovery_email,user.id]);
+  if(conflict) return res.status(409).send("This email is already associated with another account.");
+  await query("UPDATE users SET recovery_email_verified=TRUE,recovery_verification_hash=NULL,recovery_verification_expires=NULL WHERE id=$1",[user.id]);
+  res.send("Your ChatSpace recovery email has been verified.");
+});
+
+router.post("/change-password", requireAuth, async (req,res) => {
+  try {
+    const currentPassword=typeof req.body.currentPassword==="string"?req.body.currentPassword:"";
+    const newPassword=typeof req.body.newPassword==="string"?req.body.newPassword:"";
+    if(newPassword.length<8||newPassword.length>72) return res.status(400).json({error:"New password must be 8-72 characters."});
+    const user=await queryOne("SELECT password_hash FROM users WHERE id=$1",[req.session.user.id]);
+    if(!user) return res.status(404).json({error:"Account not found."});
+    if(!(await bcrypt.compare(currentPassword,user.password_hash))) return res.status(401).json({error:"Current password is incorrect."});
+    const passwordHash=await bcrypt.hash(newPassword,12);
+    await query("UPDATE users SET password_hash=$1,reset_hash=NULL,reset_expires=NULL WHERE id=$2",[passwordHash,req.session.user.id]);
+    res.json({message:"Password changed successfully."});
+  } catch(error) {
+    console.error("Change password error:",error.message);
+    res.status(500).json({error:"Could not change your password."});
+  }
+});
+
+module.exports = { router, sessionMiddleware, requireAuth };
