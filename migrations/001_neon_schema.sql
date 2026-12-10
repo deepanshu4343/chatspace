@@ -95,8 +95,13 @@ CREATE TABLE IF NOT EXISTS reels (
   comments_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   hide_like_count BOOLEAN NOT NULL DEFAULT FALSE
 );
+ALTER TABLE reels
+  ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'Other',
+  ADD COLUMN IF NOT EXISTS comments_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS hide_like_count BOOLEAN NOT NULL DEFAULT FALSE;
+
 -- Normalize these flags to PostgreSQL BOOLEAN even if an earlier manual table used INTEGER.
-DO $
+DO $migration$
 DECLARE
   comments_type TEXT;
   likes_type TEXT;
@@ -120,7 +125,7 @@ BEGIN
       USING (COALESCE(hide_like_count::text, '0') IN ('1', 'true', 't', 'yes'));
     ALTER TABLE reels ALTER COLUMN hide_like_count SET DEFAULT FALSE;
   END IF;
-END $;
+END $migration$;
 
 CREATE INDEX IF NOT EXISTS reels_feed_idx ON reels(status, created_at DESC);
 
