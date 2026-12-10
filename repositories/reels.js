@@ -112,7 +112,7 @@ async function toggleFollow(followerId, creatorId) {
 }
 
 async function listFollowing(userId) {
-  return (await queryMany("SELECT u.id,u.username,COUNT(r.id) AS reel_count FROM creator_follows f JOIN users u ON u.id=f.creator_id LEFT JOIN reels r ON r.user_id=u.id AND r.status='published' WHERE f.follower_id=$1 GROUP BY u.id,u.username ORDER BY LOWER(u.username)", [userId])).map(normalize);
+  return (await queryMany("SELECT u.id,u.username,COUNT(r.id) AS reel_count FROM creator_follows f JOIN users u ON u.id=f.creator_id LEFT JOIN reels r ON r.user_id=u.id AND r.status='published' WHERE f.follower_id=$1 GROUP BY u.id,u.username ORDER BY LOWER(u.username)", [userId])).map(row => ({ ...normalize(row), reel_count: Number(row.reel_count || 0) }));
 }
 
 async function creatorProfile(creatorId, viewerId) {
