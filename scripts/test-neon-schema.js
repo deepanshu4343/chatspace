@@ -68,6 +68,7 @@ async function main() {
       throw new Error("Legacy Reel flag values were not preserved during type conversion.");
     }
 
+    await pool.query("DELETE FROM users WHERE id=$1", [user.rows[0].id]);
     const preserved = await pool.query("SELECT sid FROM chat_sessions WHERE sid='keep-session'");
     if (preserved.rowCount !== 1) throw new Error("Existing chat_sessions data was not preserved.");
 
