@@ -92,9 +92,36 @@ CREATE TABLE IF NOT EXISTS reels (
   created_at BIGINT NOT NULL,
   status TEXT NOT NULL DEFAULT 'published',
   category TEXT NOT NULL DEFAULT 'Other',
-  comments_enabled INTEGER NOT NULL DEFAULT 1,
-  hide_like_count INTEGER NOT NULL DEFAULT 0
+  comments_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  hide_like_count BOOLEAN NOT NULL DEFAULT FALSE
 );
+-- Normalize these flags to PostgreSQL BOOLEAN even if an earlier manual table used INTEGER.
+DO $
+DECLARE
+  comments_type TEXT;
+  likes_type TEXT;
+BEGIN
+  SELECT data_type INTO comments_type
+    FROM information_schema.columns
+   WHERE table_schema=current_schema() AND table_name='reels' AND column_name='comments_enabled';
+  IF comments_type IS NOT NULL AND comments_type <> 'boolean' THEN
+    ALTER TABLE reels ALTER COLUMN comments_enabled DROP DEFAULT;
+    ALTER TABLE reels ALTER COLUMN comments_enabled TYPE BOOLEAN
+      USING (COALESCE(comments_enabled::text, '1') NOT IN ('0', 'false', 'f', 'no'));
+    ALTER TABLE reels ALTER COLUMN comments_enabled SET DEFAULT TRUE;
+  END IF;
+
+  SELECT data_type INTO likes_type
+    FROM information_schema.columns
+   WHERE table_schema=current_schema() AND table_name='reels' AND column_name='hide_like_count';
+  IF likes_type IS NOT NULL AND likes_type <> 'boolean' THEN
+    ALTER TABLE reels ALTER COLUMN hide_like_count DROP DEFAULT;
+    ALTER TABLE reels ALTER COLUMN hide_like_count TYPE BOOLEAN
+      USING (COALESCE(hide_like_count::text, '0') IN ('1', 'true', 't', 'yes'));
+    ALTER TABLE reels ALTER COLUMN hide_like_count SET DEFAULT FALSE;
+  END IF;
+END $;
+
 CREATE INDEX IF NOT EXISTS reels_feed_idx ON reels(status, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS reel_likes (
