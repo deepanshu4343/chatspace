@@ -57,9 +57,31 @@ async function initializeDatabase() {
   console.log("PostgreSQL connection and ChatSpace schema verified.");
 }
 
+
+async function queryOne(text, values = []) {
+  const result = await query(text, values);
+  return result.rows[0] || null;
+}
+
+async function queryMany(text, values = []) {
+  const result = await query(text, values);
+  return result.rows;
+}
+
+async function execute(text, values = []) {
+  const result = await query(text, values);
+  return {
+    rowCount: result.rowCount,
+    rows: result.rows
+  };
+}
+
 module.exports = {
   pool,
   query,
+  queryOne,
+  queryMany,
+  execute,
   transaction,
   initializeDatabase
 };
