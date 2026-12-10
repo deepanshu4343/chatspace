@@ -53,8 +53,15 @@ async function main() {
       }
       for (const column of columns) if (!found.has(column)) missing.push(table + "." + column);
     }
+    const flagTypes = await pool.query(
+      "SELECT column_name,data_type FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='reels' AND column_name IN ('comments_enabled','hide_like_count')"
+    );
+    const actualFlagTypes = new Map(flagTypes.rows.map(row => [row.column_name, row.data_type]));
+    for (const column of ["comments_enabled", "hide_like_count"]) {
+      if (actualFlagTypes.get(column) !== "boolean") missing.push("reels." + column + " (expected BOOLEAN)");
+    }
     if (missing.length) {
-      console.error("Neon schema verification failed. Missing required schema elements:");
+      console.error("Neon schema verification failed. Missing or incompatible schema elements:");
       for (const item of missing) console.error(" - " + item);
       process.exitCode = 1;
     } else {
