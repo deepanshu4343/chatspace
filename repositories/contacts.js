@@ -62,7 +62,16 @@ async function updateContact(ownerId, contactId, updates) {
 }
 
 async function removeContact(ownerId, contactId) {
-  await query("DELETE FROM user_contacts WHERE owner_id=$1 AND contact_id=$2", [ownerId, contactId]);
+  await transaction(async (client) => {
+    await client.query(
+      "DELETE FROM user_contacts WHERE (owner_id=$1 AND contact_id=$2) OR (owner_id=$2 AND contact_id=$1)",
+      [ownerId, contactId]
+    );
+    await client.query(
+      "DELETE FROM chat_lock_pins WHERE (owner_id=$1 AND contact_id=$2) OR (owner_id=$2 AND contact_id=$1)",
+      [ownerId, contactId]
+    );
+  });
 }
 
 async function setChatPin(ownerId, contactId, salt, pinHash) {
