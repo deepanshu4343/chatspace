@@ -2,20 +2,20 @@
 
 const { query, queryOne, queryMany } = require("../postgres");
 
-async function findById(id, columns = "id, username") {
-  return queryOne(`SELECT ${columns} FROM users WHERE id = $1`, [id]);
+async function findById(id) {
+  return queryOne("SELECT * FROM users WHERE id = $1", [id]);
 }
 
-async function findByUsername(username, columns = "id, username") {
+async function findByUsername(username) {
   return queryOne(
-    `SELECT ${columns} FROM users WHERE LOWER(username) = LOWER($1)`,
+    "SELECT * FROM users WHERE LOWER(username) = LOWER($1)",
     [username]
   );
 }
 
-async function findByIdentifier(identifier, email, phone, columns = "id, username, password_hash") {
+async function findByIdentifier(identifier, email, phone) {
   return queryOne(
-    `SELECT ${columns}
+    `SELECT *
        FROM users
       WHERE LOWER(username) = LOWER($1)
          OR LOWER(email) = LOWER($2)
