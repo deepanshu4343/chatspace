@@ -14,33 +14,33 @@ async function findUser(username) {
 
 async function getMessage(messageId, userId) {
   return queryOne(
-    \`SELECT * FROM private_messages
-      WHERE id=$1 AND (sender_id=$2 OR recipient_id=$2)\`,
+    `SELECT * FROM private_messages
+      WHERE id=$1 AND (sender_id=$2 OR recipient_id=$2)`,
     [messageId, userId]
   );
 }
 
 async function insertMessage(senderId, recipientId, text, createdAt, replyTo = null) {
   return queryOne(
-    \`INSERT INTO private_messages(sender_id,recipient_id,text,created_at,reply_to)
-     VALUES($1,$2,$3,$4,$5) RETURNING *\`,
+    `INSERT INTO private_messages(sender_id,recipient_id,text,created_at,reply_to)
+     VALUES($1,$2,$3,$4,$5) RETURNING *`,
     [senderId, recipientId, text, createdAt, replyTo]
   );
 }
 
 async function listConversation(firstId, secondId, limit = 200) {
   return queryMany(
-    \`SELECT * FROM private_messages
+    `SELECT * FROM private_messages
       WHERE (sender_id=$1 AND recipient_id=$2)
          OR (sender_id=$2 AND recipient_id=$1)
-      ORDER BY id DESC LIMIT $3\`,
+      ORDER BY id DESC LIMIT $3`,
     [firstId, secondId, limit]
   ).then((rows) => rows.reverse().map(normalizeMessage));
 }
 
 async function serializeMessage(message, currentUserId) {
   const row = await queryOne(
-    \`SELECT m.*,
+    `SELECT m.*,
             COALESCE(sender.username, 'User') AS sender_username,
             EXISTS(SELECT 1 FROM message_receipts mr WHERE mr.message_id=m.id) AS is_read,
             EXISTS(SELECT 1 FROM pinned_messages pm WHERE pm.message_id=m.id) AS is_pinned,
@@ -52,7 +52,7 @@ async function serializeMessage(message, currentUserId) {
        LEFT JOIN users sender ON sender.id=m.sender_id
        LEFT JOIN private_messages reply ON reply.id=m.reply_to
        LEFT JOIN users reply_sender ON reply_sender.id=reply.sender_id
-      WHERE m.id=$1\`,
+      WHERE m.id=$1`,
     [message.id]
   );
   if (!row) return null;
@@ -107,9 +107,9 @@ async function toggleReaction(messageId, userId, emoji) {
     await query("DELETE FROM message_reactions WHERE message_id=$1 AND user_id=$2", [messageId, userId]);
   } else {
     await query(
-      \`INSERT INTO message_reactions(message_id,user_id,emoji)
+      `INSERT INTO message_reactions(message_id,user_id,emoji)
        VALUES($1,$2,$3)
-       ON CONFLICT(message_id,user_id) DO UPDATE SET emoji=EXCLUDED.emoji\`,
+       ON CONFLICT(message_id,user_id) DO UPDATE SET emoji=EXCLUDED.emoji`,
       [messageId, userId, emoji]
     );
   }
@@ -118,10 +118,10 @@ async function toggleReaction(messageId, userId, emoji) {
 
 async function markRead(senderId, recipientId, upToId, readAt) {
   await query(
-    \`INSERT INTO message_receipts(message_id,user_id,read_at)
+    `INSERT INTO message_receipts(message_id,user_id,read_at)
      SELECT id,$2,$4 FROM private_messages
       WHERE sender_id=$1 AND recipient_id=$2 AND id<=$3
-     ON CONFLICT(message_id,user_id) DO NOTHING\`,
+     ON CONFLICT(message_id,user_id) DO NOTHING`,
     [senderId, recipientId, upToId, readAt]
   );
 }
