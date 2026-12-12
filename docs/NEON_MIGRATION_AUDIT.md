@@ -8,6 +8,7 @@ Status: core account, friends, and messaging paths have been ported on the isola
 - PostgreSQL user repository and authentication router (`auth-postgres.js`).
 - Shared email/phone account support: up to three accounts per email and normalized phone; usernames remain case-insensitively unique. Login checks candidate password hashes to select the intended account.
 - Signup and verified email changes serialize limit checks with PostgreSQL advisory locks; Google sign-in also respects the email limit.
+- Username reservations are serialized across signup, Google account creation, and username changes, so simultaneous requests receive a clean conflict instead of relying only on a database uniqueness error.
 - Password-reset flow does not reset an arbitrary account when an email is shared.
 - PostgreSQL contact repository and HTTP endpoints for listing, adding, updating, removing, and locking chats.
 - PostgreSQL private-message repository and Socket.IO handlers for send/history/edit/delete/reactions/read receipts/pinning/typing.
