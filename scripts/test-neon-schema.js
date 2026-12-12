@@ -73,7 +73,7 @@ async function main() {
     }
 
     const oldUniqueIndexes = await pool.query(
-      "SELECT indexrelid::regclass::text AS index_name FROM pg_index WHERE indrelid='users'::regclass AND indisunique AND (pg_get_indexdef(indexrelid) ILIKE '%email%' OR pg_get_indexdef(indexrelid) ILIKE '%phone%')"
+      "SELECT indexrelid::regclass::text AS index_name FROM pg_index WHERE indrelid='users'::regclass AND indisunique AND (pg_get_indexdef(indexrelid) ~* '\((lower\()?email\)?\)' OR pg_get_indexdef(indexrelid) ~* '\((lower\()?phone\)?\)')"
     );
     if (oldUniqueIndexes.rowCount !== 0) {
       throw new Error("Legacy unique email/phone indexes were not removed: " + oldUniqueIndexes.rows.map(row => row.index_name).join(", "));
