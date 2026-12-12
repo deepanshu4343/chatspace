@@ -301,9 +301,10 @@ router.post("/signup", async (req, res) => {
     });
     try {
       const verification = await startEmailVerification(email);
+      const sentAt = Date.now();
       await query(
-        "UPDATE users SET verification_id=$1,verification_expires=$2 WHERE id=$3 AND email_verified=FALSE",
-        [verification.id, Date.now() + Number(verification.expires_in_seconds || 600) * 1000, created.id]
+        "UPDATE users SET verification_id=$1,verification_expires=$2,verification_last_sent_at=$3,verification_window_started_at=$3,verification_send_count=1 WHERE id=$4 AND email_verified=FALSE",
+        [verification.id, sentAt + Number(verification.expires_in_seconds || 600) * 1000, sentAt, created.id]
       );
     } catch (mailError) {
       await users.deleteUnverifiedUserById(created.id);
@@ -317,6 +318,59 @@ router.post("/signup", async (req, res) => {
     if (error.code === "PHONE_LIMIT") return res.status(409).json({ error: "This phone number already has 3 ChatSpace accounts." });
     console.error("Signup error:", error.message);
     res.status(500).json({ error: "Signup fail hua. Dobara try karo." });
+  }
+});
+
+router.post("/resend-verification-code", async (req, res) => {
+  const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
+  if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+    return res.status(400).json({ error: "Enter your ChatSpace username." });
+  }
+  try {
+    const result = await transaction(async (client) => {
+      const found = await client.query(
+        "SELECT id,email,verification_id,verification_last_sent_at,verification_window_started_at,verification_send_count FROM users WHERE LOWER(username)=LOWER($1) AND email_verified=FALSE FOR UPDATE",
+        [username]
+      );
+      const user = found.rows[0];
+      if (!user || !user.email) return { kind: "unavailable" };
+      const now = Date.now();
+      const lastSent = Number(user.verification_last_sent_at || 0);
+      const windowStarted = Number(user.verification_window_started_at || 0);
+      let count = Number(user.verification_send_count || 0);
+      let windowStart = windowStarted;
+      if (!windowStart || now - windowStart >= 60 * 60 * 1000) {
+        count = 0;
+        windowStart = now;
+      }
+      if (lastSent && now - lastSent < 30 * 1000) {
+        return { kind: "cooldown", retryAfter: Math.ceil((30 * 1000 - (now - lastSent)) / 1000) };
+      }
+      if (count >= 5) {
+        return { kind: "limit", retryAfter: Math.ceil((60 * 60 * 1000 - (now - windowStart)) / 1000) };
+      }
+      const verification = await startEmailVerification(user.email);
+      await client.query(
+        "UPDATE users SET verification_id=$1,verification_expires=$2,verification_last_sent_at=$3,verification_window_started_at=$4,verification_send_count=$5 WHERE id=$6 AND email_verified=FALSE",
+        [verification.id, now + Number(verification.expires_in_seconds || 600) * 1000, now, windowStart, count + 1, user.id]
+      );
+      return { kind: "sent" };
+    });
+    if (result.kind === "unavailable") {
+      return res.status(400).json({ error: "No pending email verification was found for that username." });
+    }
+    if (result.kind === "cooldown") {
+      res.set("Retry-After", String(result.retryAfter));
+      return res.status(429).json({ error: "Please wait before requesting another code.", retryAfter: result.retryAfter });
+    }
+    if (result.kind === "limit") {
+      res.set("Retry-After", String(result.retryAfter));
+      return res.status(429).json({ error: "You have reached the five-code hourly limit. Try again later.", retryAfter: result.retryAfter });
+    }
+    return res.json({ message: "A new verification code has been sent. The previous code will no longer work." });
+  } catch (error) {
+    console.error("Resend verification code error:", error.message);
+    return res.status(503).json({ error: "Could not send a new code right now. Please try again later." });
   }
 });
 
