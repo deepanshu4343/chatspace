@@ -117,7 +117,14 @@ async function main() {
     const baseUrl = "http://127.0.0.1:" + port;
     serverProcess = spawn(process.execPath, ["server.js"], {
       cwd: require("node:path").join(__dirname, ".."),
-      env: { ...process.env, NODE_ENV: "test", SESSION_SECRET: "ci-only-session-secret-" + suffix, PORT: String(port) },
+      env: {
+        ...process.env,
+        NODE_ENV: "test",
+        SESSION_SECRET: "ci-only-session-secret-" + suffix,
+        EMAIL59_KEY: "ci-email59-key",
+        NODE_OPTIONS: `--require="${require("node:path").join(__dirname, "mock-email59.js")}"`,
+        PORT: String(port)
+      },
       stdio: ["ignore", "pipe", "pipe"]
     });
     let serverOutput = "";
@@ -133,6 +140,44 @@ async function main() {
       await new Promise(resolve => setTimeout(resolve, 250));
     }
     if (!ready) throw new Error("PostgreSQL-backed server did not start: " + serverOutput.slice(-1500));
+
+    // Exercise signup with Email59's managed one-time-code verification API.
+    const verificationUsername = "ci_verify_" + suffix;
+    const verificationEmail = "verify-" + suffix + "@example.test";
+    const verificationPassword = "Verify-CI-" + suffix + "-safe";
+    const signupResponse = await fetch(baseUrl + "/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: verificationUsername,
+        email: verificationEmail,
+        password: verificationPassword
+      })
+    });
+    const signupData = await signupResponse.json();
+    assert.equal(signupResponse.status, 201, signupData.error || "Signup with verification code failed.");
+    const wrongCodeResponse = await fetch(baseUrl + "/api/auth/verify-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: verificationUsername, code: "000000" })
+    });
+    assert.equal(wrongCodeResponse.status, 400, "An incorrect verification code was accepted.");
+    const verifyResponse = await fetch(baseUrl + "/api/auth/verify-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: verificationUsername, code: "123456" })
+    });
+    const verifyData = await verifyResponse.json();
+    assert.equal(verifyResponse.status, 200, verifyData.error || "Email verification code was not accepted.");
+    const replayResponse = await fetch(baseUrl + "/api/auth/verify-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: verificationUsername, code: "123456" })
+    });
+    assert.equal(replayResponse.status, 400, "A verification code was accepted more than once.");
+    const verificationUser = await users.findByUsername(verificationUsername);
+    assert.ok(verificationUser);
+    sharedAccountIds.push(Number(verificationUser.id));
 
     async function login(username) {
       const response = await fetch(baseUrl + "/api/auth/login", {
