@@ -9,7 +9,7 @@ if (!process.env.DATABASE_URL) {
 }
 
 const required = {
-  users: ["id", "username", "email", "password_hash", "created_at", "email_verified", "verification_id", "phone", "google_id", "recovery_email", "pending_email"],
+  users: ["id", "username", "email", "password_hash", "created_at", "email_verified", "verification_id", "verification_last_sent_at", "verification_window_started_at", "verification_send_count", "phone", "google_id", "recovery_email", "pending_email"],
   chat_sessions: ["sid", "sess", "expire"],
   user_contacts: ["owner_id", "contact_id", "created_at", "archived", "pinned", "locked"],
   private_messages: ["id", "sender_id", "recipient_id", "text", "created_at", "edited_at", "deleted_at", "reply_to"],
