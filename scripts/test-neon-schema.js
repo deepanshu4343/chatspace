@@ -72,9 +72,20 @@ async function main() {
       throw new Error("Legacy Reel flag values were not preserved during type conversion.");
     }
 
-    const oldUniqueIndexes = await pool.query(
-      "SELECT indexrelid::regclass::text AS index_name FROM pg_index WHERE indrelid='users'::regclass AND indisunique AND (pg_get_indexdef(indexrelid) ~* '\((lower\()?email\)?\)' OR pg_get_indexdef(indexrelid) ~* '\((lower\()?phone\)?\)')"
-    );
+    const oldUniqueIndexes = await pool.query(`
+      SELECT indexrelid::regclass::text AS index_name
+        FROM pg_index i
+       WHERE i.indrelid='users'::regclass
+         AND i.indisunique
+         AND (
+           (i.indexprs IS NULL AND EXISTS (
+             SELECT 1 FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ordinality)
+             JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=key.attnum
+             WHERE key.ordinality <= i.indnkeyatts AND a.attname IN ('email','phone')
+           ))
+           OR (i.indexprs IS NOT NULL AND pg_get_expr(i.indexprs,i.indrelid) IN ('lower(email)','lower(phone)'))
+         )
+    `);
     if (oldUniqueIndexes.rowCount !== 0) {
       throw new Error("Legacy unique email/phone indexes were not removed: " + oldUniqueIndexes.rows.map(row => row.index_name).join(", "));
     }
