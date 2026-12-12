@@ -39,22 +39,29 @@ app.get("/_ops/sqlite-backup", (req, res) => {
     return res.status(404).json({ error: "Not found." });
   }
   try {
-    const tables = db.prepare(
-      "SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'chat_sessions' ORDER BY name"
-    ).all();
-    const data = {};
-    for (const table of tables) {
-      const safeName = table.name.replace(/"/g, '""');
-      data[table.name] = db.prepare(`SELECT * FROM "${safeName}"`).all();
-    }
+    // Keep schema and rows from one consistent SQLite read snapshot.
+    const exportSnapshot = db.transaction(() => {
+      const schema = db.prepare(
+        "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger', 'view') AND name NOT LIKE 'sqlite_%' AND tbl_name <> 'chat_sessions' ORDER BY type, name"
+      ).all();
+      const tables = schema.filter(item => item.type === "table");
+      const data = {};
+      for (const table of tables) {
+        const safeName = table.name.replace(/"/g, '""');
+        data[table.name] = db.prepare(`SELECT * FROM "${safeName}"`).all();
+      }
+      return { schema, tables, data };
+    });
+    const { schema, tables, data } = exportSnapshot();
     res.set({
       "Cache-Control": "no-store, private",
       "Pragma": "no-cache",
       "Content-Disposition": 'attachment; filename="chatspace-sqlite-backup.json"'
     });
     return res.json({
-      format: "chatspace-sqlite-export-v1",
+      format: "chatspace-sqlite-export-v2",
       exportedAt: new Date().toISOString(),
+      schema,
       tables: tables.map(({ name, sql }) => ({ name, createSql: sql })),
       data
     });
