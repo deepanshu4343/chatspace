@@ -45,6 +45,7 @@ BEGIN
       FROM pg_constraint c
      WHERE c.conrelid = 'users'::regclass
        AND c.contype = 'u'
+       AND cardinality(c.conkey) = 1
        AND EXISTS (
          SELECT 1
            FROM unnest(c.conkey) AS key(attnum)
