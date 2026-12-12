@@ -7,7 +7,7 @@ const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const session = require("express-session");
 const { OAuth2Client } = require("google-auth-library");
-const { query, queryOne, queryMany } = require("./postgres");
+const { query, queryOne, queryMany, transaction } = require("./postgres");
 const users = require("./repositories/users");
 
 const router = express.Router();
@@ -160,17 +160,51 @@ router.post("/signup", async (req, res) => {
     if (!validEmail(email)) return res.status(400).json({ error: "Valid email address enter karo." });
     if (req.body.phone && !phone) return res.status(400).json({ error: "Valid 10-digit Indian mobile number enter karo." });
     if (password.length < 8 || password.length > 72) return res.status(400).json({ error: "Password 8 se 72 characters ka hona chahiye." });
-    const exists = await queryOne(
-      "SELECT id FROM users WHERE LOWER(username)=LOWER($1) OR LOWER(email)=LOWER($2) OR phone=$3",
-      [username, email, phone || null]
-    );
-    if (exists) return res.status(409).json({ error: "Username, email ya mobile number already registered hai." });
     const token = makeToken();
     const passwordHash = await bcrypt.hash(password, 12);
-    await users.createUser({
-      username, email, phone, passwordHash,
-      verificationHash: hashToken(token),
-      verificationExpires: Date.now() + 30 * 60 * 1000
+    const created = await transaction(async (client) => {
+      // Serialize signups sharing an email or phone so simultaneous requests
+      // cannot exceed the three-account limit.
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${email}`]);
+      if (phone) await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`phone:${phone}`]);
+      const usernameExists = await client.query(
+        "SELECT 1 FROM users WHERE LOWER(username)=LOWER($1) LIMIT 1",
+        [username]
+      );
+      if (usernameExists.rowCount) {
+        const error = new Error("USERNAME_TAKEN");
+        error.code = "USERNAME_TAKEN";
+        throw error;
+      }
+      const emailCount = await client.query(
+        "SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1)",
+        [email]
+      );
+      if (emailCount.rows[0].count >= 3) {
+        const error = new Error("EMAIL_LIMIT");
+        error.code = "EMAIL_LIMIT";
+        throw error;
+      }
+      if (phone) {
+        const phoneCount = await client.query(
+          "SELECT COUNT(*)::int AS count FROM users WHERE phone=$1",
+          [phone]
+        );
+        if (phoneCount.rows[0].count >= 3) {
+          const error = new Error("PHONE_LIMIT");
+          error.code = "PHONE_LIMIT";
+          throw error;
+        }
+      }
+      const inserted = await client.query(
+        `INSERT INTO users (
+          username,email,phone,password_hash,email_verified,
+          verification_hash,verification_expires
+        ) VALUES ($1,$2,$3,$4,FALSE,$5,$6)
+        RETURNING id,username`,
+        [username,email,phone || null,passwordHash,hashToken(token),Date.now()+30*60*1000]
+      );
+      return inserted.rows[0];
     });
     const link = `${baseUrl()}/api/auth/verify?token=${encodeURIComponent(token)}`;
     try {
@@ -183,12 +217,15 @@ ${link}
 
 If you did not create this account, ignore this email.`);
     } catch (mailError) {
-      await users.deleteUnverifiedUserByEmail(email);
+      await users.deleteUnverifiedUserById(created.id);
       console.error("Verification email error:", mailError.message);
       return res.status(500).json({ error: "Verification email nahi bhej paaye. Email address check karo." });
     }
     res.status(201).json({ message: "Account bana diya! Email mein verification link check karo." });
   } catch (error) {
+    if (error.code === "USERNAME_TAKEN") return res.status(409).json({ error: "This username is already taken." });
+    if (error.code === "EMAIL_LIMIT") return res.status(409).json({ error: "This email already has 3 ChatSpace accounts." });
+    if (error.code === "PHONE_LIMIT") return res.status(409).json({ error: "This phone number already has 3 ChatSpace accounts." });
     console.error("Signup error:", error.message);
     res.status(500).json({ error: "Signup fail hua. Dobara try karo." });
   }
@@ -209,10 +246,26 @@ router.post("/login", async (req, res) => {
       typeof req.body.username === "string" ? req.body.username.trim() : "";
     const password = typeof req.body.password === "string" ? req.body.password : "";
     if (!identifier || !password) return res.status(400).json({ error: "Username, email ya mobile number aur password enter karo." });
-    const user = await users.findByIdentifier(identifier, identifier.toLowerCase(), normalizePhone(identifier));
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      return res.status(401).json({ error: "Login details ya password galat hain." });
+    const phone = normalizePhone(identifier);
+    const matches = await queryMany(
+      `SELECT * FROM users
+        WHERE LOWER(username)=LOWER($1)
+           OR LOWER(email)=LOWER($2)
+           OR phone=$3
+        ORDER BY id
+        LIMIT 3`,
+      [identifier, identifier.toLowerCase(), phone || null]
+    );
+    // Email and phone can identify up to three accounts; the password selects
+    // the matching account. Usernames remain unique and are the clearest login.
+    let user = null;
+    for (const candidate of matches) {
+      if (await bcrypt.compare(password, candidate.password_hash)) {
+        user = candidate;
+        break;
+      }
     }
+    if (!user) return res.status(401).json({ error: "Login details ya password galat hain." });
     await createLoginSession(req, user);
     res.json({ user: { id: Number(user.id), username: user.username } });
   } catch (error) {
@@ -224,7 +277,9 @@ router.post("/login", async (req, res) => {
 router.post("/forgot-password", async (req, res) => {
   const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
   try {
-    const user = await queryOne("SELECT id, username, email FROM users WHERE LOWER(email)=LOWER($1) AND email_verified=TRUE", [email]);
+    const accounts = await queryMany("SELECT id, username, email FROM users WHERE LOWER(email)=LOWER($1) AND email_verified=TRUE ORDER BY id", [email]);
+    // Avoid resetting an arbitrary account when one email belongs to several users.
+    const user = accounts.length === 1 ? accounts[0] : null;
     if (user) {
       const token = makeToken();
       await query("UPDATE users SET reset_hash=$1, reset_expires=$2 WHERE id=$3", [hashToken(token), Date.now()+15*60*1000, user.id]);
