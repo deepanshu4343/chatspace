@@ -132,24 +132,39 @@ router.post("/google", async (req, res) => {
     const email = payload.email.trim().toLowerCase();
     let user = await queryOne("SELECT * FROM users WHERE google_id = $1", [payload.sub]);
     if (!user) {
-      const emailAccounts = await queryMany(
-        "SELECT * FROM users WHERE LOWER(email)=LOWER($1) ORDER BY id",
-        [email]
-      );
-      if (emailAccounts.length > 1) {
-        return res.status(409).json({
-          error: "This email belongs to multiple ChatSpace accounts. Sign in with your unique username and password."
-        });
-      }
-      if (emailAccounts.length === 1) {
-        user = emailAccounts[0];
-        if (user.google_id && user.google_id !== payload.sub) {
-          return res.status(409).json({ error: "This email is linked to another Google account." });
-        }
-        user = await queryOne(
-          "UPDATE users SET google_id = $1, email_verified = TRUE WHERE id = $2 RETURNING *",
-          [payload.sub, user.id]
+      // Serialize Google auto-linking with signups and email changes. Recheck
+      // both the Google ID and shared-email account count while holding the
+      // same email advisory lock used by those write paths.
+      const linked = await transaction(async (client) => {
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${email}`]);
+        const byGoogleId = await client.query("SELECT * FROM users WHERE google_id=$1 LIMIT 1", [payload.sub]);
+        if (byGoogleId.rowCount) return byGoogleId.rows[0];
+        const emailAccounts = await client.query(
+          "SELECT * FROM users WHERE LOWER(email)=LOWER($1) ORDER BY id",
+          [email]
         );
+        if (emailAccounts.rowCount > 1) {
+          const error = new Error("GOOGLE_EMAIL_AMBIGUOUS");
+          error.code = "GOOGLE_EMAIL_AMBIGUOUS";
+          throw error;
+        }
+        if (emailAccounts.rowCount === 1) {
+          const account = emailAccounts.rows[0];
+          if (account.google_id && account.google_id !== payload.sub) {
+            const error = new Error("GOOGLE_EMAIL_LINKED");
+            error.code = "GOOGLE_EMAIL_LINKED";
+            throw error;
+          }
+          const updated = await client.query(
+            "UPDATE users SET google_id=$1,email_verified=TRUE WHERE id=$2 RETURNING *",
+            [payload.sub, account.id]
+          );
+          return updated.rows[0];
+        }
+        return null;
+      });
+      if (linked) {
+        user = linked;
       } else {
         let username = "";
         for (let i = 0; i < 30; i++) {
@@ -188,6 +203,10 @@ router.post("/google", async (req, res) => {
     await createLoginSession(req, user);
     res.json({ message: "Google Sign-In successful.", user: { id: Number(user.id), username: user.username } });
   } catch (error) {
+    if (error.code === "GOOGLE_EMAIL_AMBIGUOUS") return res.status(409).json({
+      error: "This email belongs to multiple ChatSpace accounts. Sign in with your unique username and password."
+    });
+    if (error.code === "GOOGLE_EMAIL_LINKED") return res.status(409).json({ error: "This email is linked to another Google account." });
     if (error.message === "EMAIL_ACCOUNT_LIMIT") return res.status(409).json({ error: "This email already has 3 ChatSpace accounts." });
     if (error.message === "USERNAME_TAKEN" || isUsernameConflict(error)) return res.status(409).json({ error: "Could not reserve a unique username for this Google account. Please try again." });
     console.error("Google Sign-In error:", error.message);
