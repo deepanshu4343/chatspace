@@ -50,7 +50,7 @@ async function main() {
       const shared = await users.createUser({
         username,
         email: "shared-" + suffix + "@example.test",
-        phone: "98765" + suffix.slice(0, 5),
+        phone: "98765" + String(parseInt(suffix.slice(0, 5), 16) % 100000).padStart(5, "0"),
         passwordHash: sharedHash,
         emailVerified: true
       });
