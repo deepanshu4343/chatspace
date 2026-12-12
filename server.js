@@ -140,12 +140,15 @@ io.engine.use(sessionMiddleware);
 
 io.use(async (socket, next) => {
   try {
-    const username = socket.request.session?.user?.username;
-    if (typeof username !== "string" || !username.trim()) return next(new Error("Please log in again."));
-    const user = await queryOne(
-      "SELECT id, username FROM users WHERE LOWER(username)=LOWER($1)",
-      [username.trim()]
-    );
+    const sessionUser = socket.request.session?.user;
+    if (!sessionUser?.id && (typeof sessionUser?.username !== "string" || !sessionUser.username.trim())) {
+      return next(new Error("Please log in again."));
+    }
+    // Use the immutable account ID so an older active session survives a
+    // username change. Username lookup is only for pre-migration sessions.
+    const user = sessionUser.id
+      ? await queryOne("SELECT id, username FROM users WHERE id=$1", [sessionUser.id])
+      : await queryOne("SELECT id, username FROM users WHERE LOWER(username)=LOWER($1)", [sessionUser.username.trim()]);
     if (!user) return next(new Error("Account not found. Please log in again."));
     socket.user = { id: Number(user.id), username: user.username };
     socket.request.session.user = socket.user;
