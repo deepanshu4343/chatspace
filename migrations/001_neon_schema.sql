@@ -74,8 +74,8 @@ BEGIN
                 AND a.attname IN ('email', 'phone')
            )
          )
-         OR pg_get_indexdef(i.indexrelid) ~* '\\(lower\\(email\\)\\)'
-         OR pg_get_indexdef(i.indexrelid) ~* '\\(lower\\(phone\\)\\)'
+         OR pg_get_indexdef(i.indexrelid) ~* '\(lower\(email\)\)'
+         OR pg_get_indexdef(i.indexrelid) ~* '\(lower\(phone\)\)'
        )
   LOOP
     EXECUTE format('DROP INDEX %s', old_index.index_name);
