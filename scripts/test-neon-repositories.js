@@ -237,6 +237,10 @@ async function main() {
     });
     assert.equal(secondSessionSettings.status, 200, "An older session stopped working after username change.");
     assert.equal((await secondSessionSettings.json()).user.username, "renamed_" + suffix);
+    // Socket.IO must also accept a still-valid session cookie whose stored
+    // username is stale, because the session contains the stable account ID.
+    const renamedSessionSocket = await connectSocket(firstSecondSessionCookie);
+    renamedSessionSocket.disconnect();
 
     await contacts.removeContact(firstId, secondId);
     assert.equal(await contacts.areContacts(firstId, secondId), false);
