@@ -74,8 +74,17 @@ BEGIN
                 AND a.attname IN ('email', 'phone')
            )
          )
-         OR pg_get_expr(i.indexprs, i.indrelid) = 'lower(email)'
-         OR pg_get_expr(i.indexprs, i.indrelid) = 'lower(phone)'
+         OR EXISTS (
+           SELECT 1
+             FROM pg_depend d
+             JOIN pg_attribute a
+               ON a.attrelid = i.indrelid AND a.attnum = d.refobjsubid
+            WHERE d.classid = 'pg_class'::regclass
+              AND d.objid = i.indexrelid
+              AND d.refobjid = i.indrelid
+              AND d.refobjsubid > 0
+              AND a.attname IN ('email', 'phone')
+         )
        )
   LOOP
     EXECUTE format('DROP INDEX %s', old_index.index_name);
