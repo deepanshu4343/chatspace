@@ -25,6 +25,51 @@ app.set("trust proxy", 1);
 
 app.use(express.json({ limit: "10kb" }));
 app.use(sessionMiddleware);
+
+// Temporary migration backup endpoint. Enable only with a long random
+// BACKUP_EXPORT_TOKEN in Render. Session rows are intentionally excluded.
+app.get("/_ops/sqlite-backup", (req, res) => {
+  const expected = process.env.BACKUP_EXPORT_TOKEN || "";
+  const supplied = req.get("authorization") || "";
+  const expectedHeader = `Bearer ${expected}`;
+  const left = Buffer.from(supplied);
+  const right = Buffer.from(expectedHeader);
+  if (expected.length < 32 || left.length !== right.length ||
+      !require("crypto").timingSafeEqual(left, right)) {
+    return res.status(404).json({ error: "Not found." });
+  }
+  try {
+    // Keep schema and rows from one consistent SQLite read snapshot.
+    const exportSnapshot = db.transaction(() => {
+      const schema = db.prepare(
+        "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger', 'view') AND name NOT LIKE 'sqlite_%' AND tbl_name <> 'chat_sessions' ORDER BY type, name"
+      ).all();
+      const tables = schema.filter(item => item.type === "table");
+      const data = {};
+      for (const table of tables) {
+        const safeName = table.name.replace(/"/g, '""');
+        data[table.name] = db.prepare(`SELECT * FROM "${safeName}"`).all();
+      }
+      return { schema, tables, data };
+    });
+    const { schema, tables, data } = exportSnapshot();
+    res.set({
+      "Cache-Control": "no-store, private",
+      "Pragma": "no-cache",
+      "Content-Disposition": 'attachment; filename="chatspace-sqlite-backup.json"'
+    });
+    return res.json({
+      format: "chatspace-sqlite-export-v2",
+      exportedAt: new Date().toISOString(),
+      schema,
+      tables: tables.map(({ name, sql }) => ({ name, createSql: sql })),
+      data
+    });
+  } catch (error) {
+    console.error("SQLite backup export failed:", error.message);
+    return res.status(500).json({ error: "Backup export failed." });
+  }
+});
 app.use("/api/auth", authRouter);
 app.use(reelsRouter);
 app.use("/public", express.static(path.join(__dirname, "public")));
