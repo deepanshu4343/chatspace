@@ -31,6 +31,56 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (LOWER(us
 -- transaction enforces the cap under advisory locks; keep lookup indexes non-unique.
 DROP INDEX IF EXISTS users_email_unique;
 DROP INDEX IF EXISTS users_phone_unique;
+
+-- Older/manual Neon setups may have used different names for these unique
+-- constraints. Remove every single-column unique constraint/index on email
+-- or phone, including partial indexes, before enabling shared identifiers.
+DO $shared_identifier_indexes$
+DECLARE
+  old_constraint RECORD;
+  old_index RECORD;
+BEGIN
+  FOR old_constraint IN
+    SELECT c.conname
+      FROM pg_constraint c
+     WHERE c.conrelid = 'users'::regclass
+       AND c.contype = 'u'
+       AND EXISTS (
+         SELECT 1
+           FROM unnest(c.conkey) AS key(attnum)
+           JOIN pg_attribute a
+             ON a.attrelid = c.conrelid AND a.attnum = key.attnum
+          WHERE a.attname IN ('email', 'phone')
+       )
+  LOOP
+    EXECUTE format('ALTER TABLE users DROP CONSTRAINT %I', old_constraint.conname);
+  END LOOP;
+
+  FOR old_index IN
+    SELECT i.indexrelid::regclass AS index_name
+      FROM pg_index i
+     WHERE i.indrelid = 'users'::regclass
+       AND i.indisunique
+       AND i.indnkeyatts = 1
+       AND (
+         (
+           i.indexprs IS NULL
+           AND EXISTS (
+             SELECT 1
+               FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ordinality)
+               JOIN pg_attribute a
+                 ON a.attrelid = i.indrelid AND a.attnum = key.attnum
+              WHERE key.ordinality <= i.indnkeyatts
+                AND a.attname IN ('email', 'phone')
+           )
+         )
+         OR pg_get_indexdef(i.indexrelid) ~* '\\(lower\\(email\\)\\)'
+         OR pg_get_indexdef(i.indexrelid) ~* '\\(lower\\(phone\\)\\)'
+       )
+  LOOP
+    EXECUTE format('DROP INDEX %s', old_index.index_name);
+  END LOOP;
+END $shared_identifier_indexes$;
 CREATE INDEX IF NOT EXISTS users_email_lookup ON users (LOWER(email)) WHERE email IS NOT NULL;
 CREATE INDEX IF NOT EXISTS users_phone_lookup ON users (phone) WHERE phone IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_unique ON users (google_id) WHERE google_id IS NOT NULL;
