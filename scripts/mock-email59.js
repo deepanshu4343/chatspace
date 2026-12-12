@@ -4,12 +4,13 @@
 // PostgreSQL integration-test child process via NODE_OPTIONS.
 const originalFetch = global.fetch;
 const verifications = new Map();
+let startSequence = 0;
 
 global.fetch = async (input, init = {}) => {
   const url = String(input);
   if (url === "https://email59.com/v1/verify/start") {
     const body = JSON.parse(init.body || "{}");
-    const id = "ci-verification-" + body.to;
+    const id = "ci-verification-" + body.to + "-" + (++startSequence);
     verifications.set(id, { code: "123456", used: false });
     return new Response(JSON.stringify({
       id,
