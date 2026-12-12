@@ -276,7 +276,7 @@ router.post("/login", async (req, res) => {
            OR LOWER(email)=LOWER($2)
            OR phone=$3
         ORDER BY id
-        LIMIT 6`,
+        LIMIT 7`,
       [identifier, identifier.toLowerCase(), phone || null]
     );
     // Email and phone can identify up to three accounts; the password selects
