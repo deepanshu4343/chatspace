@@ -406,10 +406,26 @@ router.get("/verify-change-email", async (req,res) => {
   const token = typeof req.query.token === "string" ? req.query.token : "";
   const user = await queryOne("SELECT id,pending_email FROM users WHERE pending_email_hash=$1 AND pending_email_expires>$2",[hashToken(token),Date.now()]);
   if (!user) return res.status(400).send("This email verification link is invalid or expired.");
-  const recoveryConflict = await queryOne("SELECT id FROM users WHERE LOWER(recovery_email)=LOWER($1) AND id<>$2",[user.pending_email,user.id]);
-  const emailCount = await queryOne("SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1) AND id<>$2",[user.pending_email,user.id]);
-  if (recoveryConflict || emailCount.count >= 3) return res.status(409).send("This email cannot be assigned because it is already used or has reached the three-account limit.");
-  await query("UPDATE users SET email=pending_email,email_verified=TRUE,pending_email=NULL,pending_email_hash=NULL,pending_email_expires=NULL WHERE id=$1",[user.id]);
+  const updated = await transaction(async (client) => {
+    // Serialize verified email changes with signups and Google signups so the
+    // three-account maximum cannot be exceeded by simultaneous requests.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${user.pending_email.toLowerCase()}`]);
+    const recoveryConflict = await client.query(
+      "SELECT id FROM users WHERE LOWER(recovery_email)=LOWER($1) AND id<>$2 LIMIT 1",
+      [user.pending_email, user.id]
+    );
+    const emailCount = await client.query(
+      "SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1) AND id<>$2",
+      [user.pending_email, user.id]
+    );
+    if (recoveryConflict.rowCount || emailCount.rows[0].count >= 3) return false;
+    await client.query(
+      "UPDATE users SET email=pending_email,email_verified=TRUE,pending_email=NULL,pending_email_hash=NULL,pending_email_expires=NULL WHERE id=$1",
+      [user.id]
+    );
+    return true;
+  });
+  if (!updated) return res.status(409).send("This email cannot be assigned because it is already used or has reached the three-account limit.");
   res.send("Your ChatSpace email has been updated and verified. You can return to ChatSpace.");
 });
 
