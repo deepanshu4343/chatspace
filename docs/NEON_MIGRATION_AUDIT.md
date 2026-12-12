@@ -9,6 +9,7 @@ Status: core account, friends, and messaging paths have been ported on the isola
 - Shared email/phone account support: up to three accounts per email and normalized phone; usernames remain case-insensitively unique. Login checks candidate password hashes to select the intended account.
 - Signup and verified email changes serialize limit checks with PostgreSQL advisory locks; Google sign-in also respects the email limit.
 - New email signup verification uses Email59 managed one-time codes (`/v1/verify/start` and `/v1/verify/check`) rather than clickable verification URLs. The API stores the provider verification ID and expiry, validates six-digit codes, and clears the verification state after successful use.
+- Pending signup accounts can request a replacement verification code. Resends are serialized with a row lock and limited to one request every 30 seconds and five requests per hour; a new code replaces the previous provider verification ID. The signup migration stores resend timestamps and count persistently.
 - Username reservations are serialized across signup, Google account creation, and username changes, so simultaneous requests receive a clean conflict instead of relying only on a database uniqueness error.
 - Password-reset flow does not reset an arbitrary account when an email is shared.
 - PostgreSQL contact repository and HTTP endpoints for listing, adding, updating, removing, and locking chats.
@@ -20,7 +21,7 @@ Status: core account, friends, and messaging paths have been ported on the isola
 - Mutual contact removal now removes both sides and associated chat-lock PIN records in one transaction.
 - A read-only Neon schema verifier is available with `npm run verify:neon-schema`; it checks required tables/columns, including the existing `chat_sessions` table, without changing data.
 - GitHub Actions syntax/dependency checks passed repeatedly. Disposable PostgreSQL tests passed schema migration idempotence, legacy INTEGER-to-BOOLEAN conversion, chat_sessions preservation, repository operations, two-account login/session and friends APIs, Socket.IO private-message/history delivery, and login with shared email/phone identifiers on the current multi-account branch head. Migration tests also verify legacy unique email/phone indexes are removed while case-insensitive username uniqueness remains.
-- Email verification integration tests use a test-only Email59 simulator to confirm signup, rejection of an incorrect code, acceptance of a valid code, and rejection of code replay. This does not verify the real Email59 account, API key, delivery, or mailbox experience.
+- Email verification integration tests use a test-only Email59 simulator to confirm signup, immediate resend throttling, successful resend, rejection of an incorrect code, acceptance of a valid code, and rejection of code replay. This does not verify the real Email59 account, API key, delivery, or mailbox experience.
 - PostgreSQL creator-follow reel counts are normalized to numbers.
 
 ## Remaining rollout checks
