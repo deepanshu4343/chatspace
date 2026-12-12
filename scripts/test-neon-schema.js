@@ -23,6 +23,9 @@ async function main() {
         password_hash TEXT NOT NULL,
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
+      ALTER TABLE users ADD COLUMN phone TEXT;
+      CREATE UNIQUE INDEX users_email_unique ON users (LOWER(email)) WHERE email IS NOT NULL;
+      CREATE UNIQUE INDEX users_phone_unique ON users (phone) WHERE phone IS NOT NULL;
       CREATE TABLE chat_sessions (
         sid VARCHAR NOT NULL PRIMARY KEY,
         sess JSON NOT NULL,
@@ -67,6 +70,22 @@ async function main() {
     if (migratedFlags.rowCount !== 1 || migratedFlags.rows[0].comments_enabled !== true || migratedFlags.rows[0].hide_like_count !== false) {
       throw new Error("Legacy Reel flag values were not preserved during type conversion.");
     }
+
+    const oldUniqueIndexes = await pool.query(
+      "SELECT indexname FROM pg_indexes WHERE schemaname=current_schema() AND tablename='users' AND indexname IN ('users_email_unique','users_phone_unique')"
+    );
+    if (oldUniqueIndexes.rowCount !== 0) throw new Error("Legacy unique email/phone indexes were not removed.");
+    await pool.query(
+      "INSERT INTO users(username,email,phone,password_hash) VALUES " +
+      "('shared_email_1','shared@example.test','9876543210','hash')," +
+      "('shared_email_2','shared@example.test','9876543210','hash')," +
+      "('shared_email_3','shared@example.test','9876543210','hash')"
+    );
+    const sharedAccounts = await pool.query(
+      "SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1) AND phone=$2",
+      ["shared@example.test", "9876543210"]
+    );
+    if (sharedAccounts.rows[0].count !== 3) throw new Error("Schema still prevents multiple accounts sharing an email/phone.");
 
     await pool.query("DELETE FROM users WHERE id=$1", [user.rows[0].id]);
     const preserved = await pool.query("SELECT sid FROM chat_sessions WHERE sid='keep-session'");
