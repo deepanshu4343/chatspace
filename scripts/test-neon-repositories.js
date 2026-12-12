@@ -151,7 +151,7 @@ async function main() {
 
     for (const [index, identifier] of [
       [1, "shared-" + suffix + "@example.test"],
-      [2, "98765" + suffix.slice(0, 5)]
+      [2, "98765" + String(parseInt(suffix.slice(0, 5), 16) % 100000).padStart(5, "0")]
     ]) {
       const account = sharedPasswords[index];
       const response = await fetch(baseUrl + "/api/auth/login", {
@@ -238,6 +238,8 @@ async function main() {
     }
     const cleanupIds = [firstId, secondId, ...sharedAccountIds].filter(Boolean);
     if (cleanupIds.length) {
+      // This audit row intentionally has no cascading delete in production.
+      await query("DELETE FROM reel_promotions WHERE updated_by = ANY($1::bigint[])", [cleanupIds]).catch(() => {});
       await query("DELETE FROM users WHERE id = ANY($1::bigint[])", [cleanupIds]).catch(() => {});
     }
     await pool.end();
