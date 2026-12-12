@@ -24,8 +24,9 @@ async function main() {
         created_at TIMESTAMPTZ DEFAULT NOW()
       );
       ALTER TABLE users ADD COLUMN phone TEXT;
-      CREATE UNIQUE INDEX users_email_unique ON users (LOWER(email)) WHERE email IS NOT NULL;
-      CREATE UNIQUE INDEX users_phone_unique ON users (phone) WHERE phone IS NOT NULL;
+      ALTER TABLE users ADD CONSTRAINT legacy_users_email_unique UNIQUE (email);
+      CREATE UNIQUE INDEX legacy_users_email_lower_idx ON users (LOWER(email)) WHERE email IS NOT NULL;
+      CREATE UNIQUE INDEX legacy_users_phone_idx ON users (phone) WHERE phone IS NOT NULL;
       CREATE TABLE chat_sessions (
         sid VARCHAR NOT NULL PRIMARY KEY,
         sess JSON NOT NULL,
@@ -72,9 +73,11 @@ async function main() {
     }
 
     const oldUniqueIndexes = await pool.query(
-      "SELECT indexname FROM pg_indexes WHERE schemaname=current_schema() AND tablename='users' AND indexname IN ('users_email_unique','users_phone_unique')"
+      "SELECT indexrelid::regclass::text AS index_name FROM pg_index WHERE indrelid='users'::regclass AND indisunique AND (pg_get_indexdef(indexrelid) ILIKE '%email%' OR pg_get_indexdef(indexrelid) ILIKE '%phone%')"
     );
-    if (oldUniqueIndexes.rowCount !== 0) throw new Error("Legacy unique email/phone indexes were not removed.");
+    if (oldUniqueIndexes.rowCount !== 0) {
+      throw new Error("Legacy unique email/phone indexes were not removed: " + oldUniqueIndexes.rows.map(row => row.index_name).join(", "));
+    }
     await pool.query(
       "INSERT INTO users(username,email,phone,password_hash) VALUES " +
       "('shared_email_1','shared@example.test','9876543210','hash')," +
