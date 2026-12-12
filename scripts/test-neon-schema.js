@@ -92,6 +92,12 @@ async function main() {
     if (oldUniqueIndexes.rowCount !== 0) {
       throw new Error("Legacy unique email/phone indexes were not removed: " + oldUniqueIndexes.rows.map(row => row.index_name).join(", "));
     }
+    const recoveryEmailIndex = await pool.query(
+      "SELECT 1 FROM pg_index WHERE indexrelid='users_recovery_email_unique'::regclass AND indisunique"
+    );
+    if (recoveryEmailIndex.rowCount !== 1) {
+      throw new Error("The unique recovery-email index was not preserved.");
+    }
     await pool.query(
       "INSERT INTO users(username,email,phone,password_hash) VALUES " +
       "('shared_email_1','shared@example.test','9876543210','hash')," +
