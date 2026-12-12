@@ -15,6 +15,11 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const makeToken = () => crypto.randomBytes(32).toString("hex");
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
+function isUsernameConflict(error) {
+  return error?.code === "23505" &&
+    ["users_username_lower_unique", "users_username_key"].includes(error.constraint);
+}
+
 function normalizePhone(value) {
   let phone = String(value || "").replace(/[\s\-()]/g, "");
   if (phone.startsWith("+91")) phone = phone.slice(3);
@@ -149,7 +154,17 @@ router.post("/google", async (req, res) => {
         if (!username) throw new Error("Could not generate unique username");
         const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12);
         user = await transaction(async (client) => {
+          await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`username:${username.toLowerCase()}`]);
           await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${email}`]);
+          const usernameExists = await client.query(
+            "SELECT 1 FROM users WHERE LOWER(username)=LOWER($1) LIMIT 1",
+            [username]
+          );
+          if (usernameExists.rowCount) {
+            const error = new Error("USERNAME_TAKEN");
+            error.code = "USERNAME_TAKEN";
+            throw error;
+          }
           const count = await client.query(
             "SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1)",
             [email]
@@ -168,6 +183,7 @@ router.post("/google", async (req, res) => {
     res.json({ message: "Google Sign-In successful.", user: { id: Number(user.id), username: user.username } });
   } catch (error) {
     if (error.message === "EMAIL_ACCOUNT_LIMIT") return res.status(409).json({ error: "This email already has 3 ChatSpace accounts." });
+    if (error.message === "USERNAME_TAKEN" || isUsernameConflict(error)) return res.status(409).json({ error: "Could not reserve a unique username for this Google account. Please try again." });
     console.error("Google Sign-In error:", error.message);
     res.status(401).json({ error: "Google Sign-In failed. Please try again." });
   }
@@ -188,6 +204,7 @@ router.post("/signup", async (req, res) => {
     const created = await transaction(async (client) => {
       // Serialize signups sharing an email or phone so simultaneous requests
       // cannot exceed the three-account limit.
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`username:${username.toLowerCase()}`]);
       await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${email}`]);
       if (phone) await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`phone:${phone}`]);
       const usernameExists = await client.query(
@@ -246,7 +263,7 @@ If you did not create this account, ignore this email.`);
     }
     res.status(201).json({ message: "Account bana diya! Email mein verification link check karo." });
   } catch (error) {
-    if (error.code === "USERNAME_TAKEN") return res.status(409).json({ error: "This username is already taken." });
+    if (error.code === "USERNAME_TAKEN" || isUsernameConflict(error)) return res.status(409).json({ error: "This username is already taken." });
     if (error.code === "EMAIL_LIMIT") return res.status(409).json({ error: "This email already has 3 ChatSpace accounts." });
     if (error.code === "PHONE_LIMIT") return res.status(409).json({ error: "This phone number already has 3 ChatSpace accounts." });
     console.error("Signup error:", error.message);
@@ -362,14 +379,25 @@ router.get("/settings", requireAuth, async (req, res) => {
 router.post("/change-username", requireAuth, async (req, res) => {
   const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
   if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) return res.status(400).json({ error: "Username must be 3-20 characters and use only letters, numbers or underscores." });
-  const existing = await queryOne("SELECT id FROM users WHERE LOWER(username)=LOWER($1) AND id<>$2", [username, req.session.user.id]);
-  if (existing) return res.status(409).json({ error: "That username is already taken." });
-  await query("UPDATE users SET username=$1 WHERE id=$2", [username, req.session.user.id]);
-  req.session.user.username = username;
-  req.session.save((error) => {
-    if (error) return res.status(500).json({ error: "Could not update session." });
-    res.json({ message: "Username updated successfully.", username });
-  });
+  try {
+    const updated = await transaction(async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`username:${username.toLowerCase()}`]);
+      const existing = await client.query("SELECT id FROM users WHERE LOWER(username)=LOWER($1) AND id<>$2 LIMIT 1", [username, req.session.user.id]);
+      if (existing.rowCount) return false;
+      const result = await client.query("UPDATE users SET username=$1 WHERE id=$2 RETURNING id", [username, req.session.user.id]);
+      return result.rowCount === 1;
+    });
+    if (!updated) return res.status(409).json({ error: "That username is already taken." });
+    req.session.user.username = username;
+    req.session.save((error) => {
+      if (error) return res.status(500).json({ error: "Could not update session." });
+      res.json({ message: "Username updated successfully.", username });
+    });
+  } catch (error) {
+    if (isUsernameConflict(error)) return res.status(409).json({ error: "That username is already taken." });
+    console.error("Change username error:", error.message);
+    res.status(500).json({ error: "Could not update username." });
+  }
 });
 
 router.post("/change-email", requireAuth, async (req, res) => {
