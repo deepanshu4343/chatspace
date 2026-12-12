@@ -7,7 +7,10 @@
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check auth.js && node --check reels.js"
+    "check": "node --check server.js && node --check auth.js && node --check reels.js && node --check postgres.js && node --check repositories/users.js && node --check auth-postgres.js && node --check repositories/contacts.js && node --check repositories/messages.js && node --check repositories/public-messages.js && node --check repositories/reels.js && node --check repositories/stories.js && node --check routes/reels-postgres.js && node --check scripts/verify-neon-schema.js && node --check scripts/test-neon-schema.js && node --check scripts/test-neon-repositories.js",
+    "verify:neon-schema": "node scripts/verify-neon-schema.js",
+    "test:neon-schema": "node scripts/test-neon-schema.js",
+    "test:neon-repositories": "node scripts/test-neon-repositories.js"
   },
   "keywords": [
     "chatspace",
@@ -31,5 +34,8 @@
     "cloudinary": "^2.7.0",
     "pg": "^8.16.3",
     "connect-pg-simple": "^10.0.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
   }
 }
