@@ -366,8 +366,9 @@ input:focus{border-color:#4de2c1;box-shadow:0 0 0 3px #4de2c11c}
       <label for="verifyCode">6-digit email code</label>
       <input id="verifyCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Enter the code from your email" required>
 
-      <p class="hint">The code expires after 10 minutes. Enter it here to verify your email.</p>
+      <p class="hint">The code expires after 10 minutes. You can request another code after 30 seconds, up to five requests per hour.</p>
       <button class="primary" type="submit">Verify Email</button>
+      <button class="link" id="resendVerificationCode" type="button">Resend code</button>
     </form>
   </section>
 
@@ -608,6 +609,21 @@ $("signupForm").addEventListener("submit", async (event) => {
 
   }
 
+});
+
+// RESEND EMAIL VERIFICATION CODE
+$("resendVerificationCode").addEventListener("click", async () => {
+  const button = $("resendVerificationCode");
+  const username = $("verifyUsername").value.trim();
+  button.disabled = true;
+  try {
+    const result = await api("/api/auth/resend-verification-code", { username });
+    showMessage(result.message || "A new code has been sent.");
+  } catch (error) {
+    showMessage(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
 });
 
 // EMAIL VERIFICATION CODE
