@@ -6,6 +6,9 @@ Status: core account, friends, and messaging paths have been ported on the isola
 
 - PostgreSQL pool, transaction helper, and idempotent schema baseline.
 - PostgreSQL user repository and authentication router (`auth-postgres.js`).
+- Shared email/phone account support: up to three accounts per email and normalized phone; usernames remain case-insensitively unique. Login checks candidate password hashes to select the intended account.
+- Signup and verified email changes serialize limit checks with PostgreSQL advisory locks; Google sign-in also respects the email limit.
+- Password-reset flow does not reset an arbitrary account when an email is shared.
 - PostgreSQL contact repository and HTTP endpoints for listing, adding, updating, removing, and locking chats.
 - PostgreSQL private-message repository and Socket.IO handlers for send/history/edit/delete/reactions/read receipts/pinning/typing.
 - PostgreSQL public/general chat history repository and persistent general chat handlers.
@@ -14,7 +17,7 @@ Status: core account, friends, and messaging paths have been ported on the isola
 - Reels/Stories route module is included in the JavaScript syntax-check script.
 - Mutual contact removal now removes both sides and associated chat-lock PIN records in one transaction.
 - A read-only Neon schema verifier is available with `npm run verify:neon-schema`; it checks required tables/columns, including the existing `chat_sessions` table, without changing data.
-- GitHub Actions syntax/dependency checks passed repeatedly. Disposable PostgreSQL tests passed schema migration idempotence, legacy INTEGER-to-BOOLEAN conversion, chat_sessions preservation, repository operations, two-account login/session and friends APIs, and Socket.IO private-message/history delivery on commit `cdbc13fa97c18a4ca02e6282dcace73a74ae353f`.
+- GitHub Actions syntax/dependency checks passed repeatedly. Disposable PostgreSQL tests passed schema migration idempotence, legacy INTEGER-to-BOOLEAN conversion, chat_sessions preservation, repository operations, two-account login/session and friends APIs, Socket.IO private-message/history delivery, and login with shared email/phone identifiers on the current multi-account branch head. Migration tests also verify legacy unique email/phone indexes are removed while case-insensitive username uniqueness remains.
 - PostgreSQL creator-follow reel counts are normalized to numbers.
 
 ## Remaining rollout checks
