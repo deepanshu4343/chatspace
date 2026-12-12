@@ -121,11 +121,20 @@ router.post("/google", async (req, res) => {
     const email = payload.email.trim().toLowerCase();
     let user = await queryOne("SELECT * FROM users WHERE google_id = $1", [payload.sub]);
     if (!user) {
-      user = await queryOne("SELECT * FROM users WHERE LOWER(email) = LOWER($1)", [email]);
-      if (user?.google_id && user.google_id !== payload.sub) {
-        return res.status(409).json({ error: "This email is linked to another Google account." });
+      const emailAccounts = await queryMany(
+        "SELECT * FROM users WHERE LOWER(email)=LOWER($1) ORDER BY id",
+        [email]
+      );
+      if (emailAccounts.length > 1) {
+        return res.status(409).json({
+          error: "This email belongs to multiple ChatSpace accounts. Sign in with your unique username and password."
+        });
       }
-      if (user) {
+      if (emailAccounts.length === 1) {
+        user = emailAccounts[0];
+        if (user.google_id && user.google_id !== payload.sub) {
+          return res.status(409).json({ error: "This email is linked to another Google account." });
+        }
         user = await queryOne(
           "UPDATE users SET google_id = $1, email_verified = TRUE WHERE id = $2 RETURNING *",
           [payload.sub, user.id]
@@ -139,12 +148,26 @@ router.post("/google", async (req, res) => {
         }
         if (!username) throw new Error("Could not generate unique username");
         const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12);
-        user = await users.createUser({ username, email, passwordHash, emailVerified: true, googleId: payload.sub });
+        user = await transaction(async (client) => {
+          await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${email}`]);
+          const count = await client.query(
+            "SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1)",
+            [email]
+          );
+          if (count.rows[0].count >= 3) throw new Error("EMAIL_ACCOUNT_LIMIT");
+          const inserted = await client.query(
+            `INSERT INTO users(username,email,password_hash,email_verified,google_id)
+             VALUES($1,$2,$3,TRUE,$4) RETURNING *`,
+            [username,email,passwordHash,payload.sub]
+          );
+          return inserted.rows[0];
+        });
       }
     }
     await createLoginSession(req, user);
     res.json({ message: "Google Sign-In successful.", user: { id: Number(user.id), username: user.username } });
   } catch (error) {
+    if (error.message === "EMAIL_ACCOUNT_LIMIT") return res.status(409).json({ error: "This email already has 3 ChatSpace accounts." });
     console.error("Google Sign-In error:", error.message);
     res.status(401).json({ error: "Google Sign-In failed. Please try again." });
   }
