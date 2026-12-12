@@ -25,6 +25,8 @@ async function main() {
   const suffix = crypto.randomBytes(5).toString("hex");
   let firstId;
   let secondId;
+  const sharedAccountIds = [];
+  const sharedPasswords = [];
   let serverProcess;
   let firstSocket;
   let secondSocket;
@@ -38,6 +40,23 @@ async function main() {
     const passwordHash = await bcrypt.hash(testPassword, 4);
     await users.updateUser(firstId, { password_hash: passwordHash });
     await users.updateUser(secondId, { password_hash: passwordHash });
+
+    // Multiple accounts may share one email and phone; the password must
+    // select the intended account during login.
+    for (let index = 1; index <= 3; index++) {
+      const username = "ci_shared_" + index + "_" + suffix;
+      const sharedPassword = "Shared-CI-" + index + "-" + suffix;
+      const sharedHash = await bcrypt.hash(sharedPassword, 4);
+      const shared = await users.createUser({
+        username,
+        email: "shared-" + suffix + "@example.test",
+        phone: "98765" + suffix.slice(0, 5),
+        passwordHash: sharedHash,
+        emailVerified: true
+      });
+      sharedAccountIds.push(Number(shared.id));
+      sharedPasswords.push({ username, password: sharedPassword });
+    }
 
     await contacts.addContact(firstId, secondId);
     assert.equal(await contacts.areContacts(firstId, secondId), true);
@@ -129,6 +148,24 @@ async function main() {
     }
     const firstCookie = await login(first.username);
     const secondCookie = await login(second.username);
+
+    for (const [index, identifier] of [
+      [1, "shared-" + suffix + "@example.test"],
+      [2, "98765" + suffix.slice(0, 5)]
+    ]) {
+      const account = sharedPasswords[index];
+      const response = await fetch(baseUrl + "/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier, password: account.password })
+      });
+      const loginData = await response.json();
+      assert.equal(response.status, 200, loginData.error || "Shared identifier login failed.");
+      const cookie = response.headers.get("set-cookie").split(";")[0];
+      const meResponse = await fetch(baseUrl + "/api/auth/me", { headers: { Cookie: cookie } });
+      assert.equal((await meResponse.json()).user.username, account.username);
+    }
+
     const firstMe = await fetch(baseUrl + "/api/auth/me", { headers: { Cookie: firstCookie } });
     const secondMe = await fetch(baseUrl + "/api/auth/me", { headers: { Cookie: secondCookie } });
     assert.equal((await firstMe.json()).user.username, first.username);
@@ -199,8 +236,9 @@ async function main() {
         serverProcess.once("exit", () => { clearTimeout(timeout); resolve(); });
       });
     }
-    if (firstId && secondId) {
-      await query("DELETE FROM users WHERE id = ANY($1::bigint[])", [[firstId, secondId]]).catch(() => {});
+    const cleanupIds = [firstId, secondId, ...sharedAccountIds].filter(Boolean);
+    if (cleanupIds.length) {
+      await query("DELETE FROM users WHERE id = ANY($1::bigint[])", [cleanupIds]).catch(() => {});
     }
     await pool.end();
   }
