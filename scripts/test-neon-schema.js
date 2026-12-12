@@ -73,17 +73,20 @@ async function main() {
     }
 
     const oldUniqueIndexes = await pool.query(`
-      SELECT indexrelid::regclass::text AS index_name
+      SELECT i.indexrelid::regclass::text AS index_name
         FROM pg_index i
        WHERE i.indrelid='users'::regclass
          AND i.indisunique
-         AND (
-           (i.indexprs IS NULL AND EXISTS (
-             SELECT 1 FROM unnest(i.indkey) WITH ORDINALITY AS key(attnum, ordinality)
-             JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=key.attnum
-             WHERE key.ordinality <= i.indnkeyatts AND a.attname IN ('email','phone')
-           ))
-           OR (i.indexprs IS NOT NULL AND pg_get_expr(i.indexprs,i.indrelid) IN ('lower(email)','lower(phone)'))
+         AND i.indnkeyatts=1
+         AND EXISTS (
+           SELECT 1
+             FROM pg_depend d
+             JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=d.refobjsubid
+            WHERE d.classid='pg_class'::regclass
+              AND d.objid=i.indexrelid
+              AND d.refobjid=i.indrelid
+              AND d.refobjsubid>0
+              AND a.attname IN ('email','phone')
          )
     `);
     if (oldUniqueIndexes.rowCount !== 0) {
