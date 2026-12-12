@@ -156,6 +156,23 @@ async function main() {
     });
     const signupData = await signupResponse.json();
     assert.equal(signupResponse.status, 201, signupData.error || "Signup with verification code failed.");
+    const tooSoonResend = await fetch(baseUrl + "/api/auth/resend-verification-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: verificationUsername })
+    });
+    assert.equal(tooSoonResend.status, 429, "Immediate resend should be throttled.");
+    await query(
+      "UPDATE users SET verification_last_sent_at=$1 WHERE username=$2",
+      [Date.now() - 31 * 1000, verificationUsername]
+    );
+    const resendResponse = await fetch(baseUrl + "/api/auth/resend-verification-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: verificationUsername })
+    });
+    const resendData = await resendResponse.json();
+    assert.equal(resendResponse.status, 200, resendData.error || "Verification code resend failed.");
     const wrongCodeResponse = await fetch(baseUrl + "/api/auth/verify-code", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
