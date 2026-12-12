@@ -147,6 +147,7 @@ async function main() {
       return setCookie.split(";")[0];
     }
     const firstCookie = await login(first.username);
+    const firstSecondSessionCookie = await login(first.username);
     const secondCookie = await login(second.username);
 
     for (const [index, identifier] of [
@@ -222,6 +223,21 @@ async function main() {
 
     assert.equal(await reels.softDeleteReel(reel.id, firstId) !== null, true);
     assert.equal(await stories.remove(story.id, firstId) !== null, true);
+
+    // A second active session must continue to authenticate by stable user ID
+    // after the account changes its username in the first session.
+    const renameResponse = await fetch(baseUrl + "/api/auth/change-username", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: firstCookie },
+      body: JSON.stringify({ username: "renamed_" + suffix })
+    });
+    assert.equal(renameResponse.status, 200, "Username change failed.");
+    const secondSessionSettings = await fetch(baseUrl + "/api/auth/settings", {
+      headers: { Cookie: firstSecondSessionCookie }
+    });
+    assert.equal(secondSessionSettings.status, 200, "An older session stopped working after username change.");
+    assert.equal((await secondSessionSettings.json()).user.username, "renamed_" + suffix);
+
     await contacts.removeContact(firstId, secondId);
     assert.equal(await contacts.areContacts(firstId, secondId), false);
     assert.equal(await contacts.areContacts(secondId, firstId), false);
