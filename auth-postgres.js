@@ -7,7 +7,7 @@ const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const session = require("express-session");
 const { OAuth2Client } = require("google-auth-library");
-const { query, queryOne, queryMany } = require("./postgres");
+const { query, queryOne, queryMany, transaction } = require("./postgres");
 const users = require("./repositories/users");
 
 const router = express.Router();
@@ -121,11 +121,20 @@ router.post("/google", async (req, res) => {
     const email = payload.email.trim().toLowerCase();
     let user = await queryOne("SELECT * FROM users WHERE google_id = $1", [payload.sub]);
     if (!user) {
-      user = await queryOne("SELECT * FROM users WHERE LOWER(email) = LOWER($1)", [email]);
-      if (user?.google_id && user.google_id !== payload.sub) {
-        return res.status(409).json({ error: "This email is linked to another Google account." });
+      const emailAccounts = await queryMany(
+        "SELECT * FROM users WHERE LOWER(email)=LOWER($1) ORDER BY id",
+        [email]
+      );
+      if (emailAccounts.length > 1) {
+        return res.status(409).json({
+          error: "This email belongs to multiple ChatSpace accounts. Sign in with your unique username and password."
+        });
       }
-      if (user) {
+      if (emailAccounts.length === 1) {
+        user = emailAccounts[0];
+        if (user.google_id && user.google_id !== payload.sub) {
+          return res.status(409).json({ error: "This email is linked to another Google account." });
+        }
         user = await queryOne(
           "UPDATE users SET google_id = $1, email_verified = TRUE WHERE id = $2 RETURNING *",
           [payload.sub, user.id]
@@ -139,12 +148,26 @@ router.post("/google", async (req, res) => {
         }
         if (!username) throw new Error("Could not generate unique username");
         const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12);
-        user = await users.createUser({ username, email, passwordHash, emailVerified: true, googleId: payload.sub });
+        user = await transaction(async (client) => {
+          await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${email}`]);
+          const count = await client.query(
+            "SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1)",
+            [email]
+          );
+          if (count.rows[0].count >= 3) throw new Error("EMAIL_ACCOUNT_LIMIT");
+          const inserted = await client.query(
+            `INSERT INTO users(username,email,password_hash,email_verified,google_id)
+             VALUES($1,$2,$3,TRUE,$4) RETURNING *`,
+            [username,email,passwordHash,payload.sub]
+          );
+          return inserted.rows[0];
+        });
       }
     }
     await createLoginSession(req, user);
     res.json({ message: "Google Sign-In successful.", user: { id: Number(user.id), username: user.username } });
   } catch (error) {
+    if (error.message === "EMAIL_ACCOUNT_LIMIT") return res.status(409).json({ error: "This email already has 3 ChatSpace accounts." });
     console.error("Google Sign-In error:", error.message);
     res.status(401).json({ error: "Google Sign-In failed. Please try again." });
   }
@@ -160,17 +183,51 @@ router.post("/signup", async (req, res) => {
     if (!validEmail(email)) return res.status(400).json({ error: "Valid email address enter karo." });
     if (req.body.phone && !phone) return res.status(400).json({ error: "Valid 10-digit Indian mobile number enter karo." });
     if (password.length < 8 || password.length > 72) return res.status(400).json({ error: "Password 8 se 72 characters ka hona chahiye." });
-    const exists = await queryOne(
-      "SELECT id FROM users WHERE LOWER(username)=LOWER($1) OR LOWER(email)=LOWER($2) OR phone=$3",
-      [username, email, phone || null]
-    );
-    if (exists) return res.status(409).json({ error: "Username, email ya mobile number already registered hai." });
     const token = makeToken();
     const passwordHash = await bcrypt.hash(password, 12);
-    await users.createUser({
-      username, email, phone, passwordHash,
-      verificationHash: hashToken(token),
-      verificationExpires: Date.now() + 30 * 60 * 1000
+    const created = await transaction(async (client) => {
+      // Serialize signups sharing an email or phone so simultaneous requests
+      // cannot exceed the three-account limit.
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`email:${email}`]);
+      if (phone) await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`phone:${phone}`]);
+      const usernameExists = await client.query(
+        "SELECT 1 FROM users WHERE LOWER(username)=LOWER($1) LIMIT 1",
+        [username]
+      );
+      if (usernameExists.rowCount) {
+        const error = new Error("USERNAME_TAKEN");
+        error.code = "USERNAME_TAKEN";
+        throw error;
+      }
+      const emailCount = await client.query(
+        "SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1)",
+        [email]
+      );
+      if (emailCount.rows[0].count >= 3) {
+        const error = new Error("EMAIL_LIMIT");
+        error.code = "EMAIL_LIMIT";
+        throw error;
+      }
+      if (phone) {
+        const phoneCount = await client.query(
+          "SELECT COUNT(*)::int AS count FROM users WHERE phone=$1",
+          [phone]
+        );
+        if (phoneCount.rows[0].count >= 3) {
+          const error = new Error("PHONE_LIMIT");
+          error.code = "PHONE_LIMIT";
+          throw error;
+        }
+      }
+      const inserted = await client.query(
+        `INSERT INTO users (
+          username,email,phone,password_hash,email_verified,
+          verification_hash,verification_expires
+        ) VALUES ($1,$2,$3,$4,FALSE,$5,$6)
+        RETURNING id,username`,
+        [username,email,phone || null,passwordHash,hashToken(token),Date.now()+30*60*1000]
+      );
+      return inserted.rows[0];
     });
     const link = `${baseUrl()}/api/auth/verify?token=${encodeURIComponent(token)}`;
     try {
@@ -183,12 +240,15 @@ ${link}
 
 If you did not create this account, ignore this email.`);
     } catch (mailError) {
-      await users.deleteUnverifiedUserByEmail(email);
+      await users.deleteUnverifiedUserById(created.id);
       console.error("Verification email error:", mailError.message);
       return res.status(500).json({ error: "Verification email nahi bhej paaye. Email address check karo." });
     }
     res.status(201).json({ message: "Account bana diya! Email mein verification link check karo." });
   } catch (error) {
+    if (error.code === "USERNAME_TAKEN") return res.status(409).json({ error: "This username is already taken." });
+    if (error.code === "EMAIL_LIMIT") return res.status(409).json({ error: "This email already has 3 ChatSpace accounts." });
+    if (error.code === "PHONE_LIMIT") return res.status(409).json({ error: "This phone number already has 3 ChatSpace accounts." });
     console.error("Signup error:", error.message);
     res.status(500).json({ error: "Signup fail hua. Dobara try karo." });
   }
@@ -209,10 +269,26 @@ router.post("/login", async (req, res) => {
       typeof req.body.username === "string" ? req.body.username.trim() : "";
     const password = typeof req.body.password === "string" ? req.body.password : "";
     if (!identifier || !password) return res.status(400).json({ error: "Username, email ya mobile number aur password enter karo." });
-    const user = await users.findByIdentifier(identifier, identifier.toLowerCase(), normalizePhone(identifier));
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      return res.status(401).json({ error: "Login details ya password galat hain." });
+    const phone = normalizePhone(identifier);
+    const matches = await queryMany(
+      `SELECT * FROM users
+        WHERE LOWER(username)=LOWER($1)
+           OR LOWER(email)=LOWER($2)
+           OR phone=$3
+        ORDER BY id
+        LIMIT 6`,
+      [identifier, identifier.toLowerCase(), phone || null]
+    );
+    // Email and phone can identify up to three accounts; the password selects
+    // the matching account. Usernames remain unique and are the clearest login.
+    let user = null;
+    for (const candidate of matches) {
+      if (await bcrypt.compare(password, candidate.password_hash)) {
+        user = candidate;
+        break;
+      }
     }
+    if (!user) return res.status(401).json({ error: "Login details ya password galat hain." });
     await createLoginSession(req, user);
     res.json({ user: { id: Number(user.id), username: user.username } });
   } catch (error) {
@@ -224,7 +300,9 @@ router.post("/login", async (req, res) => {
 router.post("/forgot-password", async (req, res) => {
   const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
   try {
-    const user = await queryOne("SELECT id, username, email FROM users WHERE LOWER(email)=LOWER($1) AND email_verified=TRUE", [email]);
+    const accounts = await queryMany("SELECT id, username, email FROM users WHERE LOWER(email)=LOWER($1) AND email_verified=TRUE ORDER BY id", [email]);
+    // Avoid resetting an arbitrary account when one email belongs to several users.
+    const user = accounts.length === 1 ? accounts[0] : null;
     if (user) {
       const token = makeToken();
       await query("UPDATE users SET reset_hash=$1, reset_expires=$2 WHERE id=$3", [hashToken(token), Date.now()+15*60*1000, user.id]);
@@ -301,8 +379,10 @@ router.post("/change-email", requireAuth, async (req, res) => {
   const user = await queryOne("SELECT email FROM users WHERE id=$1", [userId]);
   if (!user) return res.status(404).json({ error: "Account not found." });
   if (email === user.email) return res.status(400).json({ error: "This is already your current email." });
-  const conflict = await queryOne("SELECT id FROM users WHERE (LOWER(email)=LOWER($1) OR LOWER(recovery_email)=LOWER($1)) AND id<>$2", [email,userId]);
-  if (conflict) return res.status(409).json({ error: "This email is already associated with another account." });
+  const recoveryConflict = await queryOne("SELECT id FROM users WHERE LOWER(recovery_email)=LOWER($1) AND id<>$2", [email,userId]);
+  if (recoveryConflict) return res.status(409).json({ error: "This email is already used as another account's recovery email." });
+  const emailCount = await queryOne("SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1) AND id<>$2", [email,userId]);
+  if (emailCount.count >= 3) return res.status(409).json({ error: "This email already has 3 ChatSpace accounts." });
   const token = makeToken();
   await query("UPDATE users SET pending_email=$1,pending_email_hash=$2,pending_email_expires=$3 WHERE id=$4", [email,hashToken(token),Date.now()+30*60*1000,userId]);
   try {
@@ -326,8 +406,9 @@ router.get("/verify-change-email", async (req,res) => {
   const token = typeof req.query.token === "string" ? req.query.token : "";
   const user = await queryOne("SELECT id,pending_email FROM users WHERE pending_email_hash=$1 AND pending_email_expires>$2",[hashToken(token),Date.now()]);
   if (!user) return res.status(400).send("This email verification link is invalid or expired.");
-  const conflict = await queryOne("SELECT id FROM users WHERE (LOWER(email)=LOWER($1) OR LOWER(recovery_email)=LOWER($1)) AND id<>$2",[user.pending_email,user.id]);
-  if (conflict) return res.status(409).send("This email is already associated with another account. Please contact support.");
+  const recoveryConflict = await queryOne("SELECT id FROM users WHERE LOWER(recovery_email)=LOWER($1) AND id<>$2",[user.pending_email,user.id]);
+  const emailCount = await queryOne("SELECT COUNT(*)::int AS count FROM users WHERE LOWER(email)=LOWER($1) AND id<>$2",[user.pending_email,user.id]);
+  if (recoveryConflict || emailCount.count >= 3) return res.status(409).send("This email cannot be assigned because it is already used or has reached the three-account limit.");
   await query("UPDATE users SET email=pending_email,email_verified=TRUE,pending_email=NULL,pending_email_hash=NULL,pending_email_expires=NULL WHERE id=$1",[user.id]);
   res.send("Your ChatSpace email has been updated and verified. You can return to ChatSpace.");
 });
