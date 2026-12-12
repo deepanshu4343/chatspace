@@ -253,7 +253,7 @@ router.post("/signup", async (req, res) => {
     if (!validEmail(email)) return res.status(400).json({ error: "Valid email address enter karo." });
     if (req.body.phone && !phone) return res.status(400).json({ error: "Valid 10-digit Indian mobile number enter karo." });
     if (password.length < 8 || password.length > 72) return res.status(400).json({ error: "Password 8 se 72 characters ka hona chahiye." });
-        const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(password, 12);
     const created = await transaction(async (client) => {
       // Serialize signups sharing an email or phone so simultaneous requests
       // cannot exceed the three-account limit.
@@ -324,7 +324,7 @@ router.post("/verify-code", async (req, res) => {
   try {
     const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
     const code = typeof req.body.code === "string" ? req.body.code.trim() : "";
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username) || !/^\\d{6}$/.test(code)) {
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username) || !/^\d{6}$/.test(code)) {
       return res.status(400).json({ error: "Enter your username and the 6-digit code." });
     }
     const user = await queryOne(
