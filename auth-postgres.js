@@ -85,9 +85,15 @@ const sessionMiddleware = session({
 
 async function requireAuth(req, res, next) {
   try {
-    const username = req.session?.user?.username;
-    if (!username) return res.status(401).json({ error: "Please log in first." });
-    const user = await users.findByUsername(username);
+    const sessionUser = req.session?.user;
+    if (!sessionUser?.id && !sessionUser?.username) {
+      return res.status(401).json({ error: "Please log in first." });
+    }
+    // Session IDs remain stable when a user changes their username. Fall back
+    // to username only for older sessions created before IDs were stored.
+    const user = sessionUser.id
+      ? await users.findById(sessionUser.id)
+      : await users.findByUsername(sessionUser.username);
     if (!user) return res.status(401).json({ error: "Please log in first." });
     req.session.user = { id: Number(user.id), username: user.username };
     next();
