@@ -100,10 +100,10 @@ async function updateUser(id, fields) {
   );
 }
 
-async function deleteUnverifiedUserByEmail(email) {
+async function deleteUnverifiedUserById(id) {
   const result = await query(
-    "DELETE FROM users WHERE LOWER(email) = LOWER($1) AND email_verified = FALSE",
-    [email]
+    "DELETE FROM users WHERE id = $1 AND email_verified = FALSE",
+    [id]
   );
   return result.rowCount;
 }
@@ -115,5 +115,5 @@ module.exports = {
   searchUsers,
   createUser,
   updateUser,
-  deleteUnverifiedUserByEmail
+  deleteUnverifiedUserById
 };
