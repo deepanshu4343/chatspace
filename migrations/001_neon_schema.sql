@@ -27,8 +27,12 @@ ALTER TABLE users
   ADD COLUMN IF NOT EXISTS pending_email_expires BIGINT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (LOWER(username));
-CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (LOWER(email)) WHERE email IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS users_phone_unique ON users (phone) WHERE phone IS NOT NULL;
+-- Email and phone may each be shared by up to three accounts. The signup
+-- transaction enforces the cap under advisory locks; keep lookup indexes non-unique.
+DROP INDEX IF EXISTS users_email_unique;
+DROP INDEX IF EXISTS users_phone_unique;
+CREATE INDEX IF NOT EXISTS users_email_lookup ON users (LOWER(email)) WHERE email IS NOT NULL;
+CREATE INDEX IF NOT EXISTS users_phone_lookup ON users (phone) WHERE phone IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_unique ON users (google_id) WHERE google_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS users_recovery_email_unique ON users (LOWER(recovery_email)) WHERE recovery_email IS NOT NULL;
 
