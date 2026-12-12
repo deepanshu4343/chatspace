@@ -51,6 +51,36 @@ async function sendEmail(to, subject, text) {
   return result;
 }
 
+async function startEmailVerification(to) {
+  if (!process.env.EMAIL59_KEY) throw new Error("EMAIL59_KEY is missing");
+  const response = await fetch("https://email59.com/v1/verify/start", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.EMAIL59_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ to, app_name: "ChatSpace", expires_in: 600 })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.id) throw new Error(JSON.stringify(result));
+  return result;
+}
+
+async function checkEmailVerification(id, code) {
+  if (!process.env.EMAIL59_KEY) throw new Error("EMAIL59_KEY is missing");
+  const response = await fetch("https://email59.com/v1/verify/check", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.EMAIL59_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ id, code })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(JSON.stringify(result));
+  return result.valid === true;
+}
+
 function createLoginSession(req, user) {
   return new Promise((resolve, reject) => {
     req.session.regenerate((error) => {
@@ -223,8 +253,7 @@ router.post("/signup", async (req, res) => {
     if (!validEmail(email)) return res.status(400).json({ error: "Valid email address enter karo." });
     if (req.body.phone && !phone) return res.status(400).json({ error: "Valid 10-digit Indian mobile number enter karo." });
     if (password.length < 8 || password.length > 72) return res.status(400).json({ error: "Password 8 se 72 characters ka hona chahiye." });
-    const token = makeToken();
-    const passwordHash = await bcrypt.hash(password, 12);
+        const passwordHash = await bcrypt.hash(password, 12);
     const created = await transaction(async (client) => {
       // Serialize signups sharing an email or phone so simultaneous requests
       // cannot exceed the three-account limit.
@@ -263,35 +292,57 @@ router.post("/signup", async (req, res) => {
       const inserted = await client.query(
         `INSERT INTO users (
           username,email,phone,password_hash,email_verified,
-          verification_hash,verification_expires
-        ) VALUES ($1,$2,$3,$4,FALSE,$5,$6)
+          verification_hash,verification_expires,verification_id
+        ) VALUES ($1,$2,$3,$4,FALSE,NULL,NULL,NULL)
         RETURNING id,username`,
-        [username,email,phone || null,passwordHash,hashToken(token),Date.now()+30*60*1000]
+        [username,email,phone || null,passwordHash]
       );
       return inserted.rows[0];
     });
-    const link = `${baseUrl()}/api/auth/verify?token=${encodeURIComponent(token)}`;
     try {
-      await sendEmail(email, "Verify your ChatSpace account",
-        `Hi ${username},
-
-Verify your email using this link (valid for 30 minutes):
-
-${link}
-
-If you did not create this account, ignore this email.`);
+      const verification = await startEmailVerification(email);
+      await query(
+        "UPDATE users SET verification_id=$1,verification_expires=$2 WHERE id=$3 AND email_verified=FALSE",
+        [verification.id, Date.now() + Number(verification.expires_in_seconds || 600) * 1000, created.id]
+      );
     } catch (mailError) {
       await users.deleteUnverifiedUserById(created.id);
-      console.error("Verification email error:", mailError.message);
-      return res.status(500).json({ error: "Verification email nahi bhej paaye. Email address check karo." });
+      console.error("Verification code error:", mailError.message);
+      return res.status(500).json({ error: "Verification code nahi bhej paaye. Email address check karo." });
     }
-    res.status(201).json({ message: "Account bana diya! Email mein verification link check karo." });
+    res.status(201).json({ message: "Account bana diya! Email mein 6-digit verification code check karo.", verificationRequired: true });
   } catch (error) {
     if (error.code === "USERNAME_TAKEN" || isUsernameConflict(error)) return res.status(409).json({ error: "This username is already taken." });
     if (error.code === "EMAIL_LIMIT") return res.status(409).json({ error: "This email already has 3 ChatSpace accounts." });
     if (error.code === "PHONE_LIMIT") return res.status(409).json({ error: "This phone number already has 3 ChatSpace accounts." });
     console.error("Signup error:", error.message);
     res.status(500).json({ error: "Signup fail hua. Dobara try karo." });
+  }
+});
+
+router.post("/verify-code", async (req, res) => {
+  try {
+    const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
+    const code = typeof req.body.code === "string" ? req.body.code.trim() : "";
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username) || !/^\\d{6}$/.test(code)) {
+      return res.status(400).json({ error: "Enter your username and the 6-digit code." });
+    }
+    const user = await queryOne(
+      "SELECT id,verification_id FROM users WHERE LOWER(username)=LOWER($1) AND email_verified=FALSE AND verification_id IS NOT NULL AND verification_expires>$2",
+      [username, Date.now()]
+    );
+    if (!user) return res.status(400).json({ error: "Verification code invalid or expired. Create a new account or request a new code." });
+    const valid = await checkEmailVerification(user.verification_id, code);
+    if (!valid) return res.status(400).json({ error: "That verification code is incorrect, expired, or already used." });
+    const updated = await query(
+      "UPDATE users SET email_verified=TRUE,verification_id=NULL,verification_hash=NULL,verification_expires=NULL WHERE id=$1 AND verification_id=$2 AND email_verified=FALSE RETURNING id",
+      [user.id, user.verification_id]
+    );
+    if (!updated.rowCount) return res.status(409).json({ error: "This account has already been verified." });
+    res.json({ message: "Email verified! Ab login kar sakte ho." });
+  } catch (error) {
+    console.error("Verification code check error:", error.message);
+    res.status(503).json({ error: "Could not verify the code right now. Please try again." });
   }
 });
 
