@@ -28,7 +28,7 @@ Last updated: 2026-12-14
 - Hardened Reel upload: reject absent/invalid duration metadata, enforce the 90-second maximum, remove temporary files, and clean up uploaded Cloudinary assets when database persistence fails.
 - Added a long-form video backend: public discovery/search/category filtering, video details, unique view tracking, comments, channel subscriptions, channel profiles, creator visibility/settings, and creator deletion.
 - Added PostgreSQL tables and indexes for videos, subscriptions, views, and comments; schema verifier now checks their columns and uniqueness.
-- Added a responsive `/videos` discovery/watch/upload page and a direct Videos shortcut from Reels.
+- Added a responsive `/videos` discovery/watch/upload page and a direct Videos shortcut from Reels, plus related-video suggestions in the player.
 - Added creator channel pages with public/unlisted/private visibility support, subscription toggling, and owner-only settings/deletion APIs.
 - Persisted Cloudinary public IDs and added asset cleanup when a creator deletes a long-form video; schema upgrade includes an idempotent add-column guard.
 - Long-form uploads use Cloudinary chunked uploads, cap at 500 MB for the Render free-tier temporary disk constraint, remove temp files, and clean up Cloudinary assets on database failure.
@@ -45,7 +45,7 @@ Last updated: 2026-12-14
 7. Do not merge PR #1, change production database connection, or deploy until explicit data-loss/re-registration decision and release gates are satisfied.
 
 ## Next autonomous tasks
-- Verify CI for latest commit `fc7f30be5b5f20dc80c4dc593bbd4792a4400030`; fix any SQL, syntax, schema, or integration-test failures.
+- Latest commit `72308020f818c94967941d823ff48af618be20d6`: ChatSpace CI and Neon migration branch checks passed; Neon migration schema test is still running.
 - Add and test creator-side video management and privacy behavior, then add channel subscriptions to discovery UI.
 - Add a tested SQLite-v2 importer only after confirming the actual source schema/data. If no recoverable source exists, document a clean fresh-install cutover path without destroying existing production state.
 - Audit media uploads: ensure production uses persistent object storage, never Render ephemeral disk.
