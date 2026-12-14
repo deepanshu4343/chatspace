@@ -17,7 +17,7 @@ async function publish(channelId, video) {
   return numberRow(await queryOne(
     `INSERT INTO videos(channel_id,title,description,video_url,thumbnail_url,category,visibility,duration_seconds,status,created_at)
      VALUES($1,$2,$3,$4,$5,$6,$7,$8,'published',$9) RETURNING *`,
-    [channelId,video.title,video.description,video.videoUrl,video.thumbnailUrl || null,video.category,video.visibility,video.durationSeconds,Date.now()]
+    [channelId,video.title,video.description,video.videoUrl,video.cloudinaryPublicId || null,video.thumbnailUrl || null,video.category,video.visibility,video.durationSeconds,Date.now()]
   ));
 }
 
@@ -115,7 +115,7 @@ async function setSettings(videoId,channelId,settings) {
 }
 
 async function softDelete(videoId,channelId) {
-  return queryOne("UPDATE videos SET status='deleted_by_creator' WHERE id=$1 AND channel_id=$2 AND status='published' RETURNING id",[videoId,channelId]);
+  return queryOne("UPDATE videos SET status='deleted_by_creator' WHERE id=$1 AND channel_id=$2 AND status='published' RETURNING id,cloudinary_public_id",[videoId,channelId]);
 }
 
 module.exports={publish,listPublic,findPublic,recordView,addComment,listComments,toggleSubscription,channel,creatorVideos,setSettings,softDelete};
