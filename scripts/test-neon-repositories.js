@@ -125,6 +125,10 @@ async function main() {
     assert.equal((await videos.toggleSubscription(secondId, firstId)).subscribed, true);
     assert.equal((await videos.channel(firstId, secondId)).subscribed, true);
     assert.equal((await videos.creatorVideos(firstId, secondId)).some(row => Number(row.id) === Number(longVideo.id)), true);
+    const privateVideo = await videos.publish(firstId, { title: "CI private video", description: "Must not be public", videoUrl: "https://example.test/private.mp4", thumbnailUrl: null, category: "Other", visibility: "private", durationSeconds: 60 });
+    assert.equal(await videos.findPublic(privateVideo.id), null, "Private videos must not be publicly addressable.");
+    assert.equal((await videos.creatorVideos(firstId, firstId)).some(row => Number(row.id) === Number(privateVideo.id)), true, "Creators must be able to manage their private uploads.");
+    await assert.rejects(() => videos.toggleSubscription(firstId, firstId), /SELF_SUBSCRIBE/);
 
     const port = crypto.randomInt(32000, 45000);
     const baseUrl = "http://127.0.0.1:" + port;
