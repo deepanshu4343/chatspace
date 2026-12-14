@@ -18,6 +18,7 @@ Status: core account, friends, and messaging paths have been ported on the isola
 - Server startup now runs `initializeDatabase()` before listening and fails closed if the Neon schema cannot be initialized.
 - PostgreSQL Reels and Stories route module added at `routes/reels-postgres.js` and mounted by the new server, including feed, publish/upload, reactions, comments, follows, creator analytics, moderation, copyright claims, story listing/upload/views/deletion.
 - Owner-only moderation routes now fail closed unless `OWNER_USER_ID` is configured to the immutable PostgreSQL `users.id`; a public username can no longer grant owner access.
+- Long-form video schema and APIs are now included on the migration branch: videos, channel subscriptions, unique views, comments, visibility controls, Cloudinary chunked upload, and creator-owned deletion/settings. The `/videos` page provides search, category filters, watch playback, comments, upload, and channel discovery.
 - Reel upload now rejects missing/invalid provider duration metadata, enforces the 90-second limit, removes temporary files, and attempts to delete an uploaded Cloudinary asset if database persistence fails.
 - Reels/Stories route module is included in the JavaScript syntax-check script.
 - Mutual contact removal now removes both sides and associated chat-lock PIN records in one transaction.
@@ -31,7 +32,8 @@ Status: core account, friends, and messaging paths have been ported on the isola
 1. Run `npm run verify:neon-schema` against the actual target Neon branch. The verifier checks required columns, unique indexes used by `ON CONFLICT`, the Reel flag data types, and the existing `chat_sessions` table; it does not change data.
 2. Run a manual two-account browser test against the target Neon database (two separate browser profiles) to confirm the Friends UI, chat history, and live delivery match the automated tests.
 3. Configure `OWNER_USER_ID` to the real owner's PostgreSQL user ID before enabling owner moderation routes; without it, owner-only routes intentionally return 403.
-4. Confirm Render environment variables and deployment behavior without exposing secrets. The target service has not been changed.
+5. Configure Cloudinary and validate a real upload in staging; do not treat mocked API tests as proof of external media delivery.
+6. Confirm Render environment variables and deployment behavior without exposing secrets. The target service has not been changed.
 5. Decide how to handle existing accounts: the previous SQLite users/messages backup has not been found. The automated tests use disposable accounts and do not recover old data.
 6. The old `auth.js` and `reels.js` files still contain SQLite implementations. The new server does not import them; keep them isolated until rollback is no longer needed, then remove the legacy files and unused SQLite dependency in a separate cleanup.
 
