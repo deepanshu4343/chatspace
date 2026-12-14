@@ -26,7 +26,7 @@ async function listPublic({ search = "", category = "", limit = 30, offset = 0 }
   let where = "v.status='published' AND v.visibility='public'";
   if (search) {
     values.push("%" + search.replace(/[\\%_]/g, "\\$&") + "%");
-    where += ` AND (v.title ILIKE $ ${values.length} ESCAPE E'\\\\' OR v.description ILIKE $${values.length} ESCAPE E'\\\\' OR u.username ILIKE $${values.length} ESCAPE E'\\\\')`;
+    where += ` AND (v.title ILIKE ${values.length} ESCAPE E'\\\\' OR v.description ILIKE $${values.length} ESCAPE E'\\\\' OR u.username ILIKE $${values.length} ESCAPE E'\\\\')`;
   }
   if (category) { values.push(category); where += ` AND v.category=$${values.length}`; }
   values.push(limit, offset);
