@@ -13,6 +13,7 @@ const contacts = require("./repositories/contacts");
 const messages = require("./repositories/messages");
 const publicMessages = require("./repositories/public-messages");
 const reelsRouter = require("./routes/reels-postgres");
+const videosRouter = require("./routes/videos-postgres");
 
 if (!process.env.SESSION_SECRET) throw new Error("SESSION_SECRET is missing from Environment Variables");
 
@@ -22,6 +23,7 @@ app.use(express.json({ limit: "10kb" }));
 app.use(sessionMiddleware);
 app.use("/api/auth", authRouter);
 app.use(reelsRouter);
+app.use(videosRouter);
 app.use("/public", express.static(path.join(__dirname, "public")));
 
 app.get("/", (req, res) => {
@@ -31,6 +33,7 @@ app.get("/", (req, res) => {
 app.get("/chat", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "chat.html")));
 app.get("/stories", requireAuth, (req, res) => res.redirect("/chat#stories"));
 app.get("/reels", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "reels.html")));
+app.get("/videos", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "videos.html")));
 app.get("/creator-studio/login", (req, res) => res.sendFile(path.join(__dirname, "creator-studio-login.html")));
 app.get("/creator-studio", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "creator-studio.html")));
 
