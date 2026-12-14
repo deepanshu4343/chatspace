@@ -344,6 +344,25 @@ async function main() {
     const directoryResponse = await fetch(baseUrl + "/api/auth/users?q=" + encodeURIComponent(second.username), { headers: { Cookie: firstCookie } });
     assert.equal((await directoryResponse.json()).users.some(row => Number(row.id) === secondId), true);
 
+    const caseInsensitiveDirectory = await fetch(baseUrl + "/api/auth/users?q=" + encodeURIComponent(second.username.toUpperCase()), { headers: { Cookie: firstCookie } });
+    assert.equal(caseInsensitiveDirectory.status, 200);
+    assert.equal((await caseInsensitiveDirectory.json()).users.some(row => Number(row.id) === secondId), true,
+      "Friend directory search must be case-insensitive.");
+    const selfDirectoryAdd = await fetch(baseUrl + "/api/chat/contacts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: firstCookie },
+      body: JSON.stringify({ username: first.username })
+    });
+    assert.equal(selfDirectoryAdd.status, 404, "A user must not be able to add themselves as a friend.");
+    const duplicateDirectoryAdd = await fetch(baseUrl + "/api/chat/contacts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: firstCookie },
+      body: JSON.stringify({ username: second.username.toUpperCase() })
+    });
+    assert.equal(duplicateDirectoryAdd.status, 200, "Adding an existing friend again should be safe and idempotent.");
+    assert.equal((await contacts.listContacts(firstId)).filter(row => Number(row.id) === secondId).length, 1,
+      "Repeated friend requests must not create duplicate contact rows.");
+
     // Exercise the real HTTP PIN endpoints, not only the repository counters.
     const lockPinResponse = await fetch(baseUrl + "/api/chat/lock-pin", {
       method: "POST",
