@@ -95,6 +95,7 @@ async function main() {
       ["copyright_claims", ["id"]],
       ["stories", ["id"]],
       ["story_views", ["story_id", "user_id"]],
+      ["videos", ["id"]],
       ["channel_subscriptions", ["subscriber_id", "channel_id"]],
       ["video_views", ["video_id", "viewer_id"]]
     ];
