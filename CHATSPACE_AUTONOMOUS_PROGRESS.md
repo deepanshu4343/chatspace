@@ -36,6 +36,13 @@ Last updated: 2026-12-14
 - Added a CI checker that compiles inline JavaScript from all root HTML pages, so browser-script syntax regressions are caught automatically.
 - Changes remain isolated on `neon-migration-prep`; no production deployment or production database writes were made.
 
+## Latest engineering batch (14 Dec 2026)
+- Audited the Friends directory search path end-to-end: the chat page calls `/api/auth/users`, the authenticated route delegates to `users.searchUsers`, and the result is filtered to exclude the current account.
+- Hardened username search so `%` and `_` are treated as literal username characters rather than SQL `ILIKE` wildcards. Exact username matches and then prefix matches now rank ahead of partial matches.
+- Added repository integration assertions for exact username lookup and wildcard-literal behavior.
+- The corrected `users.js` change passed ChatSpace CI and Neon migration branch checks on commit `655bc2650a80d54499fc27e4b0b6248e4eb9cb67`; the Neon migration checks also completed successfully. The added search assertions are running in the newest workflow batch on commit `1eb3d7673c4e0055e63383c37d1604c40828c906`.
+- An intermediate edit briefly failed syntax CI; it was corrected before the verified `655bc265` commit. No failed intermediate commit is treated as release-ready.
+
 ## Critical blockers / release gates
 1. Run all CI workflows on the newest commit and inspect failures.
 2. Run the read-only Neon schema verifier against the actual target Neon branch. Do not expose DATABASE_URL or any secret.
