@@ -331,6 +331,7 @@ CREATE TABLE IF NOT EXISTS videos (
   title VARCHAR(120) NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   video_url TEXT NOT NULL,
+  cloudinary_public_id TEXT,
   thumbnail_url TEXT,
   category VARCHAR(40) NOT NULL DEFAULT 'Other',
   visibility VARCHAR(12) NOT NULL DEFAULT 'public' CHECK (visibility IN ('public','unlisted','private')),
