@@ -340,6 +340,7 @@ CREATE TABLE IF NOT EXISTS videos (
   comments_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   created_at BIGINT NOT NULL
 );
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS cloudinary_public_id TEXT;
 CREATE INDEX IF NOT EXISTS videos_public_feed_idx ON videos(status,visibility,created_at DESC);
 CREATE INDEX IF NOT EXISTS videos_channel_idx ON videos(channel_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS videos_category_idx ON videos(category,status,visibility,created_at DESC);
