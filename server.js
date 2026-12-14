@@ -123,13 +123,13 @@ app.post("/api/chat/unlock", requireAuth, async (req, res) => {
     const ownerId = Number(req.session.user.id);
     if (!Number.isSafeInteger(contactId)) return res.status(400).json({ error: "Invalid contact." });
     if (!/^\d{4,8}$/.test(pin)) return res.status(400).json({ error: "Enter your 4–8 digit chat PIN." });
-    const record = await contacts.getChatPin(ownerId, contactId);
-    if (!record) return res.status(404).json({ error: "This chat is not locked." });
-    const candidate = crypto.scryptSync(pin, record.salt, 64);
-    const expected = Buffer.from(record.pin_hash, "hex");
-    if (candidate.length !== expected.length || !crypto.timingSafeEqual(candidate, expected)) {
-      return res.status(401).json({ error: "Incorrect PIN." });
-    }
+    const result = await verifyChatPin(ownerId, contactId, pin);
+    if (result.missing) return res.status(404).json({ error: "This chat is not locked." });
+    if (result.locked) return res.status(429).json({ error: "Too many incorrect PIN attempts. Try again in 15 minutes." });
+    if (!result.ok) return res.status(401).json({
+      error: result.invalid ? "Enter your 4–8 digit chat PIN." : "Incorrect PIN.",
+      attemptsRemaining: result.attemptsRemaining
+    });
     res.json({ unlocked: true });
   } catch (error) {
     console.error("Unlock chat error:", error.message);
@@ -179,13 +179,26 @@ async function getAllowedOther(userId, username) {
   if (!(await contacts.areContacts(Number(userId), Number(other.id)))) return null;
   return { id: Number(other.id), username: other.username };
 }
-async function pinIsValid(ownerId, contactId, pin) {
-  if (typeof pin !== "string" || !/^\d{4,8}$/.test(pin)) return false;
+async function verifyChatPin(ownerId, contactId, pin) {
+  if (typeof pin !== "string" || !/^\d{4,8}$/.test(pin)) return { ok: false, invalid: true };
   const record = await contacts.getChatPin(ownerId, contactId);
-  if (!record) return false;
+  if (!record) return { ok: false, missing: true };
+  const now = Date.now();
+  if (record.pin_locked_until && Number(record.pin_locked_until) > now) {
+    return { ok: false, locked: true, retryAt: Number(record.pin_locked_until) };
+  }
   const candidate = crypto.scryptSync(pin, record.salt, 64);
   const expected = Buffer.from(record.pin_hash, "hex");
-  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+  if (candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected)) {
+    await contacts.resetChatPinFailures(ownerId, contactId);
+    return { ok: true };
+  }
+  const failure = await contacts.recordChatPinFailure(ownerId, contactId, now);
+  return {
+    ok: false,
+    locked: Boolean(failure?.pin_locked_until && Number(failure.pin_locked_until) > now),
+    attemptsRemaining: Math.max(0, 5 - Number(failure?.pin_attempt_count || 0))
+  };
 }
 
 io.on("connection", socket => {
@@ -216,10 +229,17 @@ io.on("connection", socket => {
     try {
       const other = await getAllowedOther(user.id, data?.username);
       if (!other || !(await contacts.isChatLocked(user.id, other.id))) return;
-      if (await pinIsValid(user.id, other.id, data?.pin)) {
+      const result = await verifyChatPin(user.id, other.id, data?.pin);
+      if (result.ok) {
         socket.unlockedChats.add(String(other.id));
         socket.emit("private chat unlocked", { username: other.username });
-      } else socket.emit("private message error", { error: "Incorrect chat PIN." });
+      } else {
+        socket.emit("private message error", {
+          error: result.locked ? "Too many incorrect PIN attempts. Try again in 15 minutes." :
+            result.invalid ? "Enter your 4–8 digit chat PIN." : "Incorrect chat PIN.",
+          attemptsRemaining: result.attemptsRemaining
+        });
+      }
     } catch (error) { console.error("Unlock socket error:", error.message); }
   });
 
