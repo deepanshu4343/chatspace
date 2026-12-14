@@ -270,7 +270,13 @@ io.on("connection", socket => {
       const recipientPayload = await messages.serializeMessage(saved, recipient.id);
       const senderPayload = await messages.serializeMessage(saved, user.id);
       io.to("user:" + recipient.id).emit("private message", { ...recipientPayload, mine: false });
-      socket.emit("private message sent", { ...senderPayload, mine: true });
+      const clientId = typeof data.clientId === "string" && data.clientId.length <= 64 ? data.clientId : null;
+      socket.emit("private message sent", {
+        ...senderPayload,
+        mine: true,
+        to: recipient.username,
+        clientId
+      });
     } catch (error) {
       console.error("Private message error:", error.message);
       socket.emit("private message error", { error: "Could not save your message." });
