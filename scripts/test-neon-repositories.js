@@ -204,6 +204,27 @@ async function main() {
       body: JSON.stringify({ username: verificationUsername, code: "000000" })
     });
     assert.equal(wrongCodeResponse.status, 400, "An incorrect verification code was accepted.");
+    for (let attempt = 2; attempt <= 5; attempt++) {
+      const failedAttempt = await fetch(baseUrl + "/api/auth/verify-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: verificationUsername, code: "000000" })
+      });
+      assert.equal(failedAttempt.status, attempt === 5 ? 429 : 400,
+        "Verification attempt limit did not activate at the fifth incorrect code.");
+    }
+    const lockedAttempt = await fetch(baseUrl + "/api/auth/verify-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: verificationUsername, code: "123456" })
+    });
+    assert.equal(lockedAttempt.status, 429, "A correct code bypassed the temporary attempt lockout.");
+    // Move beyond the lockout in the disposable test database so success and
+    // one-time-code replay behavior can also be verified.
+    await query(
+      "UPDATE users SET verification_attempt_window_started_at=$1,verification_attempt_count=0,verification_locked_until=NULL WHERE username=$2",
+      [Date.now() - 16 * 60 * 1000, verificationUsername]
+    );
     const verifyResponse = await fetch(baseUrl + "/api/auth/verify-code", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -211,6 +232,12 @@ async function main() {
     });
     const verifyData = await verifyResponse.json();
     assert.equal(verifyResponse.status, 200, verifyData.error || "Email verification code was not accepted.");
+    const verifiedAttemptState = await query(
+      "SELECT verification_attempt_count,verification_locked_until FROM users WHERE username=$1",
+      [verificationUsername]
+    );
+    assert.equal(verifiedAttemptState.rows[0].verification_attempt_count, 0);
+    assert.equal(verifiedAttemptState.rows[0].verification_locked_until, null);
     const replayResponse = await fetch(baseUrl + "/api/auth/verify-code", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
