@@ -21,12 +21,17 @@ Last updated: 2026-12-14
 - SQLite backup exporter was merged separately to main (PR #2).
 - SQLite backup inspected earlier contained table schema but zero users, contacts, private messages, Reels, or Stories.
 
-## Latest verified work
+## Latest implementation work
 - Persistent wrong-verification-code attempt counters and a 15-minute lockout after five failed attempts; schema verifier and integration tests cover it.
 - All three GitHub Actions workflows passed on commit `f0c1ed4eb8c4ae6a7c084c1e233d70ab07184bd6`.
 - Hardened owner-only moderation authorization: it now requires immutable `OWNER_USER_ID`; public usernames no longer grant admin privileges.
 - Hardened Reel upload: reject absent/invalid duration metadata, enforce the 90-second maximum, remove temporary files, and clean up uploaded Cloudinary assets when database persistence fails.
-- Updated migration audit documentation. These changes remain isolated on `neon-migration-prep`; no production deployment or database writes were made.
+- Added a long-form video backend: public discovery/search/category filtering, video details, unique view tracking, comments, channel subscriptions, channel profiles, creator visibility/settings, and creator deletion.
+- Added PostgreSQL tables and indexes for videos, subscriptions, views, and comments; schema verifier now checks their columns and uniqueness.
+- Added a responsive `/videos` discovery/watch/upload page and a direct Videos shortcut from Reels.
+- Long-form uploads use Cloudinary chunked uploads, cap at 500 MB for the Render free-tier temporary disk constraint, remove temp files, and clean up Cloudinary assets on database failure.
+- Added repository/API integration tests for video discovery, playback details, views, comments, and subscriptions. CI is pending for these newest changes.
+- Changes remain isolated on `neon-migration-prep`; no production deployment or production database writes were made.
 
 ## Critical blockers / release gates
 1. Run all CI workflows on the newest commit and inspect failures.
@@ -38,9 +43,8 @@ Last updated: 2026-12-14
 7. Do not merge PR #1, change production database connection, or deploy until explicit data-loss/re-registration decision and release gates are satisfied.
 
 ## Next autonomous tasks
-- Verify CI for commit `0121e90aadaddaba929fe6387b565d87e5d722d0` and diagnose any failures.
-- Verify the Stories navigation change and security/upload hardening in CI.
-- Continue auditing frontend/API wiring and implement the missing long-form video platform.
+- Verify CI for the current video-platform commits; fix any SQL, syntax, schema, or integration-test failures.
+- Add and test creator-side video management and privacy behavior, then add channel subscriptions to discovery UI.
 - Add a tested SQLite-v2 importer only after confirming the actual source schema/data. If no recoverable source exists, document a clean fresh-install cutover path without destroying existing production state.
 - Audit media uploads: ensure production uses persistent object storage, never Render ephemeral disk.
 - Continue fixing real issues found, updating this file after each meaningful work batch.
