@@ -80,7 +80,7 @@ async function setChatPin(ownerId, contactId, salt, pinHash) {
       `INSERT INTO chat_lock_pins(owner_id,contact_id,salt,pin_hash)
        VALUES($1,$2,$3,$4)
        ON CONFLICT(owner_id,contact_id)
-       DO UPDATE SET salt=EXCLUDED.salt,pin_hash=EXCLUDED.pin_hash`,
+       DO UPDATE SET salt=EXCLUDED.salt,pin_hash=EXCLUDED.pin_hash,pin_attempt_count=0,pin_locked_until=NULL`,
       [ownerId, contactId, salt, pinHash]
     );
     await client.query(
@@ -92,10 +92,37 @@ async function setChatPin(ownerId, contactId, salt, pinHash) {
 
 async function getChatPin(ownerId, contactId) {
   return queryOne(
-    `SELECT p.salt,p.pin_hash
+    `SELECT p.salt,p.pin_hash,p.pin_attempt_count,p.pin_locked_until
        FROM chat_lock_pins p
        JOIN user_contacts c ON c.owner_id=p.owner_id AND c.contact_id=p.contact_id
       WHERE p.owner_id=$1 AND p.contact_id=$2 AND c.locked=1`,
+    [ownerId, contactId]
+  );
+}
+
+async function recordChatPinFailure(ownerId, contactId, now = Date.now()) {
+  return queryOne(
+    `UPDATE chat_lock_pins
+        SET pin_attempt_count = CASE
+              WHEN pin_locked_until IS NOT NULL AND pin_locked_until <= $3 THEN 1
+              ELSE pin_attempt_count + 1
+            END,
+            pin_locked_until = CASE
+              WHEN (CASE
+                WHEN pin_locked_until IS NOT NULL AND pin_locked_until <= $3 THEN 1
+                ELSE pin_attempt_count + 1
+              END) >= 5 THEN $3 + 900000
+              ELSE NULL
+            END
+      WHERE owner_id=$1 AND contact_id=$2
+      RETURNING pin_attempt_count,pin_locked_until`,
+    [ownerId, contactId, now]
+  );
+}
+
+async function resetChatPinFailures(ownerId, contactId) {
+  await query(
+    "UPDATE chat_lock_pins SET pin_attempt_count=0,pin_locked_until=NULL WHERE owner_id=$1 AND contact_id=$2",
     [ownerId, contactId]
   );
 }
@@ -108,5 +135,7 @@ module.exports = {
   updateContact,
   removeContact,
   setChatPin,
-  getChatPin
+  getChatPin,
+  recordChatPinFailure,
+  resetChatPinFailures
 };
