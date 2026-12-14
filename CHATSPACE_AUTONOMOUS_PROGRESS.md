@@ -7,8 +7,8 @@ Last updated: 2026-12-14
 - Working branch: `neon-migration-prep`
 - Draft PR: #1, still open and unmerged.
 - Current base/live branch: `main`; production Render deployment has not been changed by this branch.
-- Latest branch commit: `0121e90aadaddaba929fe6387b565d87e5d722d0`.
-- Previous commit `f0c1ed4eb8c4ae6a7c084c1e233d70ab07184bd6` passed all three GitHub Actions workflows; workflows for the latest security/test changes are running.
+- Latest branch commit before this progress update: `b2dc00bb409612e91b61a7416ac0e1dcc498b9a8`.
+- All three workflows passed on video-platform commit `72308020f818c94967941d823ff48af618be20d6`; newer ownership tests and inline-script checks are running in CI.
 - PR contains 21 changed files and 127 commits relative to its base (review diff before considering merge).
 
 ## Completed / present on branch
@@ -29,7 +29,7 @@ Last updated: 2026-12-14
 - Added a long-form video backend: public discovery/search/category filtering, video details, unique view tracking, comments, channel subscriptions, channel profiles, creator visibility/settings, and creator deletion.
 - Added PostgreSQL tables and indexes for videos, subscriptions, views, and comments; schema verifier now checks their columns and uniqueness.
 - Added a responsive `/videos` discovery/watch/upload page and a direct Videos shortcut from Reels, plus related-video suggestions in the player.
-- Added creator channel pages with public/unlisted/private visibility support, subscription toggling, and owner-only settings/deletion APIs.
+- Added channel profile and subscription APIs, a subscribe control on video watch pages, and creator-owned visibility/settings/deletion APIs.
 - Persisted Cloudinary public IDs and added asset cleanup when a creator deletes a long-form video; schema upgrade includes an idempotent add-column guard.
 - Long-form uploads use Cloudinary chunked uploads, cap at 500 MB for the Render free-tier temporary disk constraint, remove temp files, and clean up Cloudinary assets on database failure.
 - Added repository/API integration tests for video discovery, playback details, views, comments, subscriptions, private visibility, and creator ownership.
