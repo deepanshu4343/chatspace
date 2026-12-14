@@ -26,6 +26,11 @@ async function findByIdentifier(identifier, email, phone) {
 }
 
 async function searchUsers(search, limit = 100) {
+  const clean = typeof search === "string" ? search.trim().slice(0, 40) : "";
+  if (clean) {
+    // Treat user input literally: SQL LIKE wildcards must not turn a
+    // username lookup into an unexpectedly broad directory listing.
+    const escaped = clean.replace(/[\\%_]/g, "\\async function searchUsers(search, limit = 100) {
   if (search) {
     const rows = await queryMany(
       `SELECT id, username
@@ -34,6 +39,26 @@ async function searchUsers(search, limit = 100) {
         ORDER BY LOWER(username)
         LIMIT $2`,
       [`%${search}%`, limit]
+    );
+    return rows.map(row => ({ ...row, id: Number(row.id) }));
+  }
+
+  const rows = await queryMany(
+    "SELECT id, username FROM users ORDER BY LOWER(username) LIMIT $1",
+    [limit]
+  );
+  return rows.map(row => ({ ...row, id: Number(row.id) }));
+}");
+    const rows = await queryMany(
+      `SELECT id, username
+         FROM users
+        WHERE username ILIKE $1 ESCAPE E'\\\\'
+        ORDER BY
+          (LOWER(username) = LOWER($3)) DESC,
+          (LOWER(username) LIKE LOWER($4) ESCAPE E'\\\\') DESC,
+          LOWER(username)
+        LIMIT $2`,
+      [`%${escaped}%`, limit, clean, `${escaped}%`]
     );
     return rows.map(row => ({ ...row, id: Number(row.id) }));
   }
