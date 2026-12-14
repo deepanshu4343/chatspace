@@ -173,6 +173,31 @@ async function main() {
     });
     const resendData = await resendResponse.json();
     assert.equal(resendResponse.status, 200, resendData.error || "Verification code resend failed.");
+    // The hourly quota counts the initial signup code plus every resend.
+    for (let resendNumber = 3; resendNumber <= 5; resendNumber++) {
+      await query(
+        "UPDATE users SET verification_last_sent_at=$1 WHERE username=$2",
+        [Date.now() - 31 * 1000, verificationUsername]
+      );
+      const allowedResend = await fetch(baseUrl + "/api/auth/resend-verification-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: verificationUsername })
+      });
+      const allowedData = await allowedResend.json();
+      assert.equal(allowedResend.status, 200, allowedData.error || "A resend within the hourly quota was blocked.");
+    }
+    await query(
+      "UPDATE users SET verification_last_sent_at=$1 WHERE username=$2",
+      [Date.now() - 31 * 1000, verificationUsername]
+    );
+    const overLimitResend = await fetch(baseUrl + "/api/auth/resend-verification-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: verificationUsername })
+    });
+    assert.equal(overLimitResend.status, 429, "The sixth verification email within one hour was not blocked.");
+
     const wrongCodeResponse = await fetch(baseUrl + "/api/auth/verify-code", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -192,6 +217,12 @@ async function main() {
       body: JSON.stringify({ username: verificationUsername, code: "123456" })
     });
     assert.equal(replayResponse.status, 400, "A verification code was accepted more than once.");
+    const resendAfterVerified = await fetch(baseUrl + "/api/auth/resend-verification-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: verificationUsername })
+    });
+    assert.equal(resendAfterVerified.status, 400, "A verified account was allowed to request another signup code.");
     const verificationUser = await users.findByUsername(verificationUsername);
     assert.ok(verificationUser);
     sharedAccountIds.push(Number(verificationUser.id));
