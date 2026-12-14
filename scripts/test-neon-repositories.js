@@ -211,7 +211,7 @@ async function main() {
         body: JSON.stringify({ username: verificationUsername, code: "000000" })
       });
       assert.equal(failedAttempt.status, attempt === 5 ? 429 : 400,
-        "Verification attempt limit did not activate at the fifth incorrect code.");
+        `Verification attempt ${attempt} returned ${failedAttempt.status}: ${JSON.stringify(await failedAttempt.clone().json())}`);
     }
     const lockedAttempt = await fetch(baseUrl + "/api/auth/verify-code", {
       method: "POST",
@@ -383,7 +383,9 @@ async function main() {
     }
     const cleanupIds = [firstId, secondId, ...sharedAccountIds].filter(Boolean);
     if (cleanupIds.length) {
-      // This audit row intentionally has no cascading delete in production.
+      // Remove moderation/audit references before deleting disposable CI users.
+      await query("DELETE FROM reel_reports WHERE reviewed_by = ANY($1::bigint[])", [cleanupIds]).catch(() => {});
+      await query("DELETE FROM copyright_claims WHERE reviewed_by = ANY($1::bigint[])", [cleanupIds]).catch(() => {});
       await query("DELETE FROM reel_promotions WHERE updated_by = ANY($1::bigint[])", [cleanupIds]).catch(() => {});
       await query("DELETE FROM users WHERE id = ANY($1::bigint[])", [cleanupIds]).catch(() => {});
     }
