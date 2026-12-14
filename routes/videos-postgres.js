@@ -16,7 +16,7 @@ const CATEGORIES=["Education","Gaming","Technology","Entertainment","Sports","Mu
 const positiveId=value=>{const id=Number(value);return Number.isSafeInteger(id)&&id>0?id:null;};
 const ready=()=>["CLOUDINARY_CLOUD_NAME","CLOUDINARY_API_KEY","CLOUDINARY_API_SECRET"].every(k=>typeof process.env[k]==="string"&&process.env[k].trim());
 function configure(){cloudinary.config({cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET});}
-const upload=multer({storage:multer.diskStorage({destination:os.tmpdir(),filename:(req,file,cb)=>cb(null,"chatspace-video-"+crypto.randomBytes(16).toString("hex")+path.extname(file.originalname).slice(0,10))}),limits:{fileSize:2*1024*1024*1024,files:1},fileFilter:(req,file,cb)=>["video/mp4","video/webm","video/quicktime","video/ogg"].includes(file.mimetype)?cb(null,true):cb(new Error("Upload an MP4, WebM, MOV, or OGG video."))});
+const upload=multer({storage:multer.diskStorage({destination:os.tmpdir(),filename:(req,file,cb)=>cb(null,"chatspace-video-"+crypto.randomBytes(16).toString("hex")+path.extname(file.originalname).slice(0,10))}),limits:{fileSize:500*1024*1024,files:1},fileFilter:(req,file,cb)=>["video/mp4","video/webm","video/quicktime","video/ogg"].includes(file.mimetype)?cb(null,true):cb(new Error("Upload an MP4, WebM, MOV, or OGG video."))});
 
 router.get("/api/videos",requireAuth,async(req,res)=>{
   try{
@@ -50,8 +50,8 @@ router.post("/api/videos/upload",requireAuth,(req,res,next)=>{
       const stream=cloudinary.uploader.upload_chunked_stream({resource_type:"video",folder:"chatspace/videos",chunk_size:20000000},(err,result)=>err?reject(err):resolve(result));
       fs.createReadStream(req.file.path).on("error",reject).pipe(stream);
     });
-    if(!uploaded?.secure_url||!uploaded?.public_id||!Number.isFinite(Number(uploaded.duration))||Number(uploaded.duration)<=0)throw new Error("Video storage did not return valid video metadata.");
     asset=uploaded;
+    if(!uploaded?.secure_url||!uploaded?.public_id||!Number.isFinite(Number(uploaded.duration))||Number(uploaded.duration)<=0)throw new Error("Video storage did not return valid video metadata.");
     const saved=await videos.publish(Number(req.session.user.id),{title,description,videoUrl:uploaded.secure_url,thumbnailUrl:uploaded.secure_url.replace(/\.mp4(?:\?.*)?$/,".jpg"),category,visibility,durationSeconds:Math.round(Number(uploaded.duration))});
     asset=null;
     res.status(201).json({message:"Video published.",video:{id:Number(saved.id),title:saved.title,visibility:saved.visibility}});
