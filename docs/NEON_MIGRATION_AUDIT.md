@@ -17,6 +17,8 @@ Status: core account, friends, and messaging paths have been ported on the isola
 - PostgreSQL public/general chat history repository and persistent general chat handlers.
 - Server startup now runs `initializeDatabase()` before listening and fails closed if the Neon schema cannot be initialized.
 - PostgreSQL Reels and Stories route module added at `routes/reels-postgres.js` and mounted by the new server, including feed, publish/upload, reactions, comments, follows, creator analytics, moderation, copyright claims, story listing/upload/views/deletion.
+- Owner-only moderation routes now fail closed unless `OWNER_USER_ID` is configured to the immutable PostgreSQL `users.id`; a public username can no longer grant owner access.
+- Reel upload now rejects missing/invalid provider duration metadata, enforces the 90-second limit, removes temporary files, and attempts to delete an uploaded Cloudinary asset if database persistence fails.
 - Reels/Stories route module is included in the JavaScript syntax-check script.
 - Mutual contact removal now removes both sides and associated chat-lock PIN records in one transaction.
 - A read-only Neon schema verifier is available with `npm run verify:neon-schema`; it checks required tables/columns, including the existing `chat_sessions` table, without changing data.
@@ -28,9 +30,10 @@ Status: core account, friends, and messaging paths have been ported on the isola
 
 1. Run `npm run verify:neon-schema` against the actual target Neon branch. The verifier checks required columns, unique indexes used by `ON CONFLICT`, the Reel flag data types, and the existing `chat_sessions` table; it does not change data.
 2. Run a manual two-account browser test against the target Neon database (two separate browser profiles) to confirm the Friends UI, chat history, and live delivery match the automated tests.
-3. Confirm Render environment variables and deployment behavior without exposing secrets. The target service has not been changed.
-4. Decide how to handle existing accounts: the previous SQLite users/messages backup has not been found. The automated tests use disposable accounts and do not recover old data.
-5. The old `auth.js` and `reels.js` files still contain SQLite implementations. The new server does not import them; keep them isolated until rollback is no longer needed, then remove the legacy files and unused SQLite dependency in a separate cleanup.
+3. Configure `OWNER_USER_ID` to the real owner's PostgreSQL user ID before enabling owner moderation routes; without it, owner-only routes intentionally return 403.
+4. Confirm Render environment variables and deployment behavior without exposing secrets. The target service has not been changed.
+5. Decide how to handle existing accounts: the previous SQLite users/messages backup has not been found. The automated tests use disposable accounts and do not recover old data.
+6. The old `auth.js` and `reels.js` files still contain SQLite implementations. The new server does not import them; keep them isolated until rollback is no longer needed, then remove the legacy files and unused SQLite dependency in a separate cleanup.
 
 ## Data safety
 
