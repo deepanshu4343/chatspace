@@ -70,8 +70,20 @@ async function main() {
     assert.equal(await contacts.areContacts(firstId, secondId), true);
     assert.equal(await contacts.areContacts(secondId, firstId), true);
     assert.equal((await contacts.listContacts(firstId)).some(row => Number(row.id) === secondId), true);
-    await contacts.setChatPin(firstId, secondId, "ci-salt", "ci-hash");
+    const pinSalt = crypto.randomBytes(16).toString("hex");
+    const pinHash = crypto.scryptSync("2468", pinSalt, 64).toString("hex");
+    await contacts.setChatPin(firstId, secondId, pinSalt, pinHash);
     assert.equal(await contacts.isChatLocked(firstId, secondId), true);
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const failure = await contacts.recordChatPinFailure(firstId, secondId);
+      assert.equal(Number(failure.pin_attempt_count), attempt);
+    }
+    const lockedPin = await contacts.getChatPin(firstId, secondId);
+    assert.ok(Number(lockedPin.pin_locked_until) > Date.now(), "Five failed chat PIN attempts must create a persistent 15-minute lockout.");
+    await contacts.resetChatPinFailures(firstId, secondId);
+    const resetPin = await contacts.getChatPin(firstId, secondId);
+    assert.equal(Number(resetPin.pin_attempt_count), 0);
+    assert.equal(resetPin.pin_locked_until, null);
     await contacts.updateContact(firstId, secondId, { locked: false, pinned: true });
     assert.equal(await contacts.isChatLocked(firstId, secondId), false);
 
