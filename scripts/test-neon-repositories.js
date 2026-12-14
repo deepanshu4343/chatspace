@@ -341,6 +341,8 @@ async function main() {
     const reelsData = await reelsResponse.json();
     assert.equal(reelsResponse.status, 200);
     assert.equal(reelsData.reels.some(row => Number(row.id) === Number(reel.id)), true);
+    const ciReel = reelsData.reels.find(row => Number(row.id) === Number(reel.id));
+    assert.equal(ciReel.isOwner, false, "A public username must never make an ordinary creator appear as the owner.");
     const commentsResponse = await fetch(baseUrl + "/api/reels/" + reel.id + "/comments", { headers: { Cookie: secondCookie } });
     assert.equal((await commentsResponse.json()).disabled, true);
     const storiesResponse = await fetch(baseUrl + "/api/stories", { headers: { Cookie: secondCookie } });
