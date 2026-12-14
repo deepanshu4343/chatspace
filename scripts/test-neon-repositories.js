@@ -344,6 +344,37 @@ async function main() {
     const directoryResponse = await fetch(baseUrl + "/api/auth/users?q=" + encodeURIComponent(second.username), { headers: { Cookie: firstCookie } });
     assert.equal((await directoryResponse.json()).users.some(row => Number(row.id) === secondId), true);
 
+    // Exercise the real HTTP PIN endpoints, not only the repository counters.
+    const lockPinResponse = await fetch(baseUrl + "/api/chat/lock-pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: firstCookie },
+      body: JSON.stringify({ contactId: secondId, pin: "2468" })
+    });
+    assert.equal(lockPinResponse.status, 200, "Could not configure a chat PIN through the HTTP API.");
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const wrongPinResponse = await fetch(baseUrl + "/api/chat/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: firstCookie },
+        body: JSON.stringify({ contactId: secondId, pin: "1357" })
+      });
+      assert.equal(wrongPinResponse.status, 401, "Incorrect PIN should be rejected before the lockout threshold.");
+      assert.equal((await wrongPinResponse.json()).attemptsRemaining, 5 - attempt);
+    }
+    const lockedHttpResponse = await fetch(baseUrl + "/api/chat/unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: firstCookie },
+      body: JSON.stringify({ contactId: secondId, pin: "2468" })
+    });
+    assert.equal(lockedHttpResponse.status, 429, "HTTP unlock must reject even the correct PIN during lockout.");
+    await contacts.resetChatPinFailures(firstId, secondId);
+    const correctHttpResponse = await fetch(baseUrl + "/api/chat/unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: firstCookie },
+      body: JSON.stringify({ contactId: secondId, pin: "2468" })
+    });
+    assert.equal(correctHttpResponse.status, 200, "Correct PIN should unlock after the failed-attempt counter is reset.");
+    assert.equal((await correctHttpResponse.json()).unlocked, true);
+
     function connectSocket(cookie) {
       return new Promise((resolve, reject) => {
         const socket = createSocket(baseUrl, {
@@ -357,6 +388,23 @@ async function main() {
     }
     firstSocket = await connectSocket(firstCookie);
     secondSocket = await connectSocket(secondCookie);
+
+    // Socket.IO uses the same persistent lockout and PIN verifier as HTTP.
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const errorEvent = new Promise(resolve => firstSocket.once("private message error", resolve));
+      firstSocket.emit("unlock private chat", { username: second.username, pin: "1357" });
+      const result = await withTimeout(errorEvent, "Socket.IO PIN failure response timed out.");
+      assert.match(result.error, /Incorrect chat PIN/);
+    }
+    const socketLockedEvent = new Promise(resolve => firstSocket.once("private message error", resolve));
+    firstSocket.emit("unlock private chat", { username: second.username, pin: "2468" });
+    const socketLockedResult = await withTimeout(socketLockedEvent, "Socket.IO lockout response timed out.");
+    assert.match(socketLockedResult.error, /15 minutes/);
+    await contacts.resetChatPinFailures(firstId, secondId);
+    const socketUnlockedEvent = new Promise(resolve => firstSocket.once("private chat unlocked", resolve));
+    firstSocket.emit("unlock private chat", { username: second.username, pin: "2468" });
+    const socketUnlocked = await withTimeout(socketUnlockedEvent, "Socket.IO correct PIN unlock timed out.");
+    assert.equal(socketUnlocked.username, second.username);
     let senderGotRecipientEvent = false;
     firstSocket.on("private message", () => { senderGotRecipientEvent = true; });
     const recipientEvent = new Promise(resolve => secondSocket.once("private message", resolve));
