@@ -1098,18 +1098,21 @@ async function addDirectoryFriend(username,button){
   }catch(error){showToast(error.message);if(button)button.disabled=false;}
 }
 let friendsSearchTimer=null;
+let friendsSearchRequest=0;
 async function searchFriendsDirectory(){
+  const requestId=++friendsSearchRequest;
   const query=($("friendsSearch")?.value||"").trim();
   const results=$("friendsResults");
   if(results)results.innerHTML='<div class="friends-empty">Searching ChatSpace…</div>';
   try{
     const response=await fetch("/api/auth/users?q="+encodeURIComponent(query),{credentials:"same-origin"});
     const data=await response.json();
+    if(requestId!==friendsSearchRequest)return;
     if(!response.ok)throw new Error(data.error||"Could not search users.");
     allUsers=Array.isArray(data.users)?data.users:[];
     renderFriendsDirectory();
   }catch(error){
-    if(results)results.textContent=error.message;
+    if(requestId===friendsSearchRequest&&results)results.textContent=error.message;
   }
 }
 function openFriendsDirectory(){
