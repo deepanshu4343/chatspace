@@ -52,7 +52,7 @@ router.post("/api/videos/upload",requireAuth,(req,res,next)=>{
     });
     asset=uploaded;
     if(!uploaded?.secure_url||!uploaded?.public_id||!Number.isFinite(Number(uploaded.duration))||Number(uploaded.duration)<=0)throw new Error("Video storage did not return valid video metadata.");
-    const saved=await videos.publish(Number(req.session.user.id),{title,description,videoUrl:uploaded.secure_url,cloudinaryPublicId:uploaded.public_id,thumbnailUrl:uploaded.secure_url.replace(/\.mp4(?:\?.*)?$/,".jpg"),category,visibility,durationSeconds:Math.round(Number(uploaded.duration))});
+    const saved=await videos.publish(Number(req.session.user.id),{title,description,videoUrl:uploaded.secure_url,cloudinaryPublicId:uploaded.public_id,thumbnailUrl:uploaded.secure_url.replace(/\.mp4(?:\?.*)?$/,".jpg"),category,visibility,durationSeconds:Math.max(1,Math.round(Number(uploaded.duration)))});
     asset=null;
     res.status(201).json({message:"Video published.",video:{id:Number(saved.id),title:saved.title,visibility:saved.visibility}});
   }catch(error){
