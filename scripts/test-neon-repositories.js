@@ -122,6 +122,7 @@ async function main() {
         NODE_ENV: "test",
         SESSION_SECRET: "ci-only-session-secret-" + suffix,
         EMAIL59_KEY: "ci-email59-key",
+        OWNER_USER_ID: "0",
         NODE_OPTIONS: `--require="${require("node:path").join(__dirname, "mock-email59.js")}"`,
         PORT: String(port)
       },
@@ -269,6 +270,12 @@ async function main() {
     const firstCookie = await login(first.username);
     const firstSecondSessionCookie = await login(first.username);
     const secondCookie = await login(second.username);
+
+    // Owner-only moderation endpoints must fail closed when no real owner ID is configured.
+    const unconfiguredOwnerResponse = await fetch(baseUrl + "/api/owner/reel-reports", {
+      headers: { Cookie: firstCookie }
+    });
+    assert.equal(unconfiguredOwnerResponse.status, 403, "An ordinary account gained owner access without OWNER_USER_ID.");
 
     for (const [index, identifier] of [
       [1, "shared-" + suffix + "@example.test"],
