@@ -1296,16 +1296,16 @@ function handlePrivateMessage(message) {
 function handleSentMessage(message) {
   if (!message || typeof message.text !== "string") return;
 
-  const index = pendingPrivate.findIndex(item =>
-    item.text === message.text &&
-    item.username === selectedUsername
-  );
+  // Match acknowledgements to the exact optimistic message, not the currently
+  // selected chat. A user can switch conversations before the server responds.
+  const index = message.clientId
+    ? pendingPrivate.findIndex(item => item.clientId === message.clientId)
+    : pendingPrivate.findIndex(item => item.text === message.text && item.username === selectedUsername);
 
+  let pending = null;
   if (index !== -1) {
-    const pending = pendingPrivate.splice(index, 1)[0];
-
-    const visible = selectedUsername === pending.username &&
-      pending.element.isConnected;
+    pending = pendingPrivate.splice(index, 1)[0];
+    const visible = selectedUsername === pending.username && pending.element.isConnected;
 
     if (visible) {
       const replacement = showMessage(
@@ -1320,11 +1320,12 @@ function handleSentMessage(message) {
     }
   }
 
-  lastMessages[selectedUsername] = message.text;
+  const conversationUsername = pending?.username || message.to;
+  if (conversationUsername) lastMessages[conversationUsername] = message.text;
   renderContacts();
 }
 
-function addPrivateOptimisticMessage(text, replyTo) {
+function addPrivateOptimisticMessage(text, replyTo, clientId) {
   const element = showMessage({
     text,
     username:currentUser.username,
@@ -1337,7 +1338,8 @@ function addPrivateOptimisticMessage(text, replyTo) {
     text,
     username:selectedUsername,
     element,
-    replyTo
+    replyTo,
+    clientId
   });
 }
 
@@ -1560,12 +1562,15 @@ form.addEventListener("submit", event => {
 
     socket.emit("stop typing", {to:recipient});
 
-    addPrivateOptimisticMessage(text, replyTo);
+    const clientId = window.crypto?.randomUUID?.() ||
+      (Date.now().toString(36) + Math.random().toString(36).slice(2));
+    addPrivateOptimisticMessage(text, replyTo, clientId);
 
     socket.emit("private message", {
       to:recipient,
       text,
-      replyTo
+      replyTo,
+      clientId
     });
 
     cancelReply();
