@@ -58,3 +58,10 @@ Last updated: 2026-12-14
 - Add a tested SQLite-v2 importer only after confirming the actual source schema/data. If no recoverable source exists, document a clean fresh-install cutover path without destroying existing production state.
 - Audit media uploads: ensure production uses persistent object storage, never Render ephemeral disk.
 - Continue fixing real issues found, updating this file after each meaningful work batch.
+
+
+## Latest follow-up (14 Dec 2026)
+- Added a monotonically increasing request token to the Friends directory search. If users type quickly and network responses arrive out of order, older responses are now ignored instead of replacing newer search results.
+- Development commit: `e02415d5242ab22a52d104643bcf140a12bf8b52`.
+- All three CI workflows passed on the immediately preceding code commit `b868275c9834243fac010d07c2f3922e5cff5bf6`. The GitHub Actions run list had not yet exposed runs for the newest follow-up commit at the time of this update; do not treat the latest UI-only change as independently CI-verified yet.
+- Production Render and the production Neon branch remain untouched.
