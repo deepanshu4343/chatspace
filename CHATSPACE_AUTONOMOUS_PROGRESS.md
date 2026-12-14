@@ -39,7 +39,8 @@ Last updated: 2026-12-14
 
 ## Next autonomous tasks
 - Verify CI for commit `0121e90aadaddaba929fe6387b565d87e5d722d0` and diagnose any failures.
-- Review route authorization, frontend/API wiring, and upload/storage behavior.
+- Verify the Stories navigation change and security/upload hardening in CI.
+- Continue auditing frontend/API wiring and implement the missing long-form video platform.
 - Add a tested SQLite-v2 importer only after confirming the actual source schema/data. If no recoverable source exists, document a clean fresh-install cutover path without destroying existing production state.
 - Audit media uploads: ensure production uses persistent object storage, never Render ephemeral disk.
 - Continue fixing real issues found, updating this file after each meaningful work batch.
