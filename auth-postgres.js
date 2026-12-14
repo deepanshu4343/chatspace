@@ -378,25 +378,92 @@ router.post("/verify-code", async (req, res) => {
   try {
     const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
     const code = typeof req.body.code === "string" ? req.body.code.trim() : "";
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username) || !/^\d{6}$/.test(code)) {
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username) || !/^\\d{6}$/.test(code)) {
       return res.status(400).json({ error: "Enter your username and the 6-digit code." });
     }
-    const user = await queryOne(
-      "SELECT id,verification_id FROM users WHERE LOWER(username)=LOWER($1) AND email_verified=FALSE AND verification_id IS NOT NULL AND verification_expires>$2",
-      [username, Date.now()]
-    );
-    if (!user) return res.status(400).json({ error: "Verification code invalid or expired. Create a new account or request a new code." });
-    const valid = await checkEmailVerification(user.verification_id, code);
-    if (!valid) return res.status(400).json({ error: "That verification code is incorrect, expired, or already used." });
-    const updated = await query(
-      "UPDATE users SET email_verified=TRUE,verification_id=NULL,verification_hash=NULL,verification_expires=NULL WHERE id=$1 AND verification_id=$2 AND email_verified=FALSE RETURNING id",
-      [user.id, user.verification_id]
-    );
-    if (!updated.rowCount) return res.status(409).json({ error: "This account has already been verified." });
-    res.json({ message: "Email verified! Ab login kar sakte ho." });
+
+    // Serialize attempts per pending account. Six-digit codes need a persistent
+    // attempt limit so repeated guesses cannot be made at unlimited speed.
+    const result = await transaction(async (client) => {
+      const found = await client.query(
+        `SELECT id,verification_id,verification_attempt_window_started_at,
+                verification_attempt_count,verification_locked_until
+           FROM users
+          WHERE LOWER(username)=LOWER($1)
+            AND email_verified=FALSE
+            AND verification_id IS NOT NULL
+            AND verification_expires>$2
+          FOR UPDATE`,
+        [username, Date.now()]
+      );
+      const user = found.rows[0];
+      if (!user) return { kind: "unavailable" };
+
+      const now = Date.now();
+      const lockedUntil = Number(user.verification_locked_until || 0);
+      if (lockedUntil > now) {
+        return { kind: "locked", retryAfter: Math.ceil((lockedUntil - now) / 1000) };
+      }
+
+      let windowStarted = Number(user.verification_attempt_window_started_at || 0);
+      let attempts = Number(user.verification_attempt_count || 0);
+      if (!windowStarted || now - windowStarted >= 15 * 60 * 1000) {
+        windowStarted = now;
+        attempts = 0;
+      }
+
+      const valid = await checkEmailVerification(user.verification_id, code);
+      if (!valid) {
+        attempts += 1;
+        const nextLock = attempts >= 5 ? now + 15 * 60 * 1000 : null;
+        await client.query(
+          `UPDATE users
+              SET verification_attempt_window_started_at=$1,
+                  verification_attempt_count=$2,
+                  verification_locked_until=$3
+            WHERE id=$4 AND email_verified=FALSE`,
+          [windowStarted, attempts, nextLock, user.id]
+        );
+        return { kind: "invalid", locked: Boolean(nextLock) };
+      }
+
+      const updated = await client.query(
+        `UPDATE users
+            SET email_verified=TRUE,
+                verification_id=NULL,
+                verification_hash=NULL,
+                verification_expires=NULL,
+                verification_attempt_window_started_at=NULL,
+                verification_attempt_count=0,
+                verification_locked_until=NULL
+          WHERE id=$1 AND verification_id=$2 AND email_verified=FALSE
+          RETURNING id`,
+        [user.id, user.verification_id]
+      );
+      return updated.rowCount ? { kind: "verified" } : { kind: "already-verified" };
+    });
+
+    if (result.kind === "unavailable") {
+      return res.status(400).json({ error: "Verification code invalid or expired. Request a new code if needed." });
+    }
+    if (result.kind === "locked") {
+      res.set("Retry-After", String(result.retryAfter));
+      return res.status(429).json({ error: "Too many incorrect codes. Try again after the temporary lock expires.", retryAfter: result.retryAfter });
+    }
+    if (result.kind === "invalid") {
+      return res.status(result.locked ? 429 : 400).json({
+        error: result.locked
+          ? "Too many incorrect codes. Verification is temporarily locked for 15 minutes."
+          : "That verification code is incorrect, expired, or already used."
+      });
+    }
+    if (result.kind === "already-verified") {
+      return res.status(409).json({ error: "This account has already been verified." });
+    }
+    return res.json({ message: "Email verified! Ab login kar sakte ho." });
   } catch (error) {
     console.error("Verification code check error:", error.message);
-    res.status(503).json({ error: "Could not verify the code right now. Please try again." });
+    return res.status(503).json({ error: "Could not verify the code right now. Please try again." });
   }
 });
 
