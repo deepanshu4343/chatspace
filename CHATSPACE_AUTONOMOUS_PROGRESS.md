@@ -76,3 +76,12 @@ Last updated: 2026-12-14
 - Commits: migration `de8806f`, repository `ec26977`, server enforcement `b707e6a`, schema verifier `71d5413`, integration test `5dd6c60`.
 - CI for `5dd6c60` was queued/in progress at the time of this note. Do not call this change CI-verified until all relevant workflows complete successfully.
 - No production database writes, merges, or deployments were performed.
+
+
+## HTTP and Socket.IO chat PIN integration coverage (14 Dec 2026)
+- Added end-to-end integration tests that configure a chat PIN through the real HTTP endpoint, verify five incorrect PIN attempts return the expected remaining-attempt count, and confirm HTTP returns 429 even for the correct PIN during an active lockout.
+- The tests reset the disposable test account's lockout state and verify a correct HTTP PIN succeeds afterward.
+- Added Socket.IO integration coverage for the same five-attempt lockout, lockout rejection, counter reset, and successful unlock event.
+- Test commit: `81be74e6b112107bb18fb3e37d185e965e2af3db`.
+- The prior head `4530f6155b` has all three workflows completed successfully (ChatSpace CI, Neon migration checks, and Neon migration branch checks). The new integration-test commit is awaiting its own workflow results; do not treat it as verified until they complete.
+- All tests use disposable CI accounts; production Neon and Render remain untouched.
