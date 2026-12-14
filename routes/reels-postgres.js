@@ -122,22 +122,33 @@ router.post("/api/reels/upload", requireAuth, (req, res) => {
       return res.status(400).json({ error: "Confirm that you own this video or have permission to use it." });
     }
     configureCloudinary();
+    let uploadedAsset = null;
     try {
       const uploaded = await new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_chunked_stream({ resource_type: "video", folder: "chatspace/reels", chunk_size: 20000000 },
           (err, result) => err ? reject(err) : resolve(result));
         fs.createReadStream(req.file.path).on("error", reject).pipe(stream);
       });
-      if (!uploaded?.secure_url) throw new Error("Cloudinary did not return a secure video URL.");
-      if (Number(uploaded.duration) > 90) {
+      if (!uploaded?.secure_url || !uploaded?.public_id) throw new Error("Cloudinary did not return a complete video asset.");
+      uploadedAsset = uploaded;
+      const duration = Number(uploaded.duration);
+      // Fail closed if the provider omits duration: never publish an unchecked Reel.
+      if (!Number.isFinite(duration) || duration <= 0) throw new Error("Cloudinary did not return a valid video duration.");
+      if (duration > 90) {
         await cloudinary.uploader.destroy(uploaded.public_id, { resource_type: "video" }).catch(() => {});
+        uploadedAsset = null;
         return res.status(400).json({ error: "Reels can be no longer than 1 minute 30 seconds." });
       }
       const row = await reels.createReel(Number(req.session.user.id), uploaded.secure_url,
         typeof req.body.caption === "string" ? req.body.caption.trim().slice(0, 300) : "", safeCategory(req.body.category));
+      uploadedAsset = null; // The database now owns the reference to this persistent asset.
       res.status(201).json({ message: "Reel uploaded!", id: Number(row.id) });
-    } catch (err) { uploadError(res, err, "Reel"); }
-    finally { fs.promises.unlink(req.file.path).catch(() => {}); }
+    } catch (err) {
+      if (uploadedAsset?.public_id) {
+        await cloudinary.uploader.destroy(uploadedAsset.public_id, { resource_type: "video" }).catch(() => {});
+      }
+      uploadError(res, err, "Reel");
+    } finally { fs.promises.unlink(req.file.path).catch(() => {}); }
   });
 });
 
@@ -261,8 +272,11 @@ router.post("/api/reels/:id/copyright-report", requireAuth, async (req, res) => 
 });
 
 async function isOwner(userId) {
-  const user = await queryOne("SELECT username FROM users WHERE id=$1", [userId]);
-  return Boolean(user && user.username.toLowerCase() === String(process.env.OWNER_USERNAME || "Owner-Deepanshu").toLowerCase());
+  // Never grant moderation privileges based on a public, user-selectable username.
+  // Configure OWNER_USER_ID with the immutable PostgreSQL users.id for the owner.
+  const configuredOwnerId = Number(process.env.OWNER_USER_ID);
+  if (!Number.isSafeInteger(configuredOwnerId) || configuredOwnerId <= 0) return false;
+  return Number(userId) === configuredOwnerId;
 }
 router.get("/api/owner/copyright-claims", requireAuth, async (req, res) => {
   try {
