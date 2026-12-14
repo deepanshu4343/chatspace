@@ -52,7 +52,7 @@ router.post("/api/videos/upload",requireAuth,(req,res,next)=>{
     });
     asset=uploaded;
     if(!uploaded?.secure_url||!uploaded?.public_id||!Number.isFinite(Number(uploaded.duration))||Number(uploaded.duration)<=0)throw new Error("Video storage did not return valid video metadata.");
-    const saved=await videos.publish(Number(req.session.user.id),{title,description,videoUrl:uploaded.secure_url,thumbnailUrl:uploaded.secure_url.replace(/\.mp4(?:\?.*)?$/,".jpg"),category,visibility,durationSeconds:Math.round(Number(uploaded.duration))});
+    const saved=await videos.publish(Number(req.session.user.id),{title,description,videoUrl:uploaded.secure_url,cloudinaryPublicId:uploaded.public_id,thumbnailUrl:uploaded.secure_url.replace(/\.mp4(?:\?.*)?$/,".jpg"),category,visibility,durationSeconds:Math.round(Number(uploaded.duration))});
     asset=null;
     res.status(201).json({message:"Video published.",video:{id:Number(saved.id),title:saved.title,visibility:saved.visibility}});
   }catch(error){
@@ -105,7 +105,7 @@ router.patch("/api/videos/:id",requireAuth,async(req,res)=>{
 
 router.delete("/api/videos/:id",requireAuth,async(req,res)=>{
   const id=positiveId(req.params.id);if(!id)return res.status(400).json({error:"Invalid video."});
-  try{const removed=await videos.softDelete(id,Number(req.session.user.id));if(!removed)return res.status(404).json({error:"Video not found on your channel."});res.json({message:"Video removed from your channel."});}
+  try{const removed=await videos.softDelete(id,Number(req.session.user.id));if(!removed)return res.status(404).json({error:"Video not found on your channel."});if(removed.cloudinary_public_id&&ready()){configure();await cloudinary.uploader.destroy(removed.cloudinary_public_id,{resource_type:"video"}).catch(error=>console.error("Video asset cleanup:",error.message));}res.json({message:"Video removed from your channel."});}
   catch(error){console.error("Delete video:",error.message);res.status(500).json({error:"Could not delete video."});}
 });
 
