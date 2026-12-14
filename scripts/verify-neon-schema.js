@@ -31,7 +31,7 @@ const required = {
   copyright_claims: ["id", "reel_id", "reporter_id", "claimant_name", "contact", "work_description", "details", "status", "created_at", "reviewed_at", "reviewed_by"],
   stories: ["id", "user_id", "image_url", "caption", "created_at", "expires_at"],
   story_views: ["story_id", "user_id", "viewed_at"],
-  videos: ["id","channel_id","title","description","video_url","thumbnail_url","category","visibility","duration_seconds","status","comments_enabled","created_at"],
+  videos: ["id","channel_id","title","description","video_url","cloudinary_public_id","thumbnail_url","category","visibility","duration_seconds","status","comments_enabled","created_at"],
   channel_subscriptions: ["subscriber_id","channel_id","created_at"],
   video_views: ["video_id","viewer_id","created_at"],
   video_comments: ["id","video_id","user_id","text","created_at"]
