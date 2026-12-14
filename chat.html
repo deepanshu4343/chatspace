@@ -1842,6 +1842,13 @@ start();
  byId("closeChatStoryViewer")?.addEventListener("click",()=>byId("chatStoryViewer")?.classList.remove("open"));
  byId("mobileNavCamera")?.addEventListener("click",()=>byId("openCameraStudio")?.click());
  byId("mobileNavFriends")?.addEventListener("click",()=>openFriendsDirectory());
+ // Stories was rendered as a bottom-navigation tab but had no click handler.
+ byId("mobileNavStories")?.addEventListener("click",()=>{
+   document.querySelectorAll(".mobile-app-nav button").forEach(button=>button.classList.remove("active"));
+   byId("mobileNavStories")?.classList.add("active");
+   app?.classList.remove("chat-open");
+   openStories();
+ });
  byId("mobileNavChats")?.addEventListener("click",()=>{
    app?.classList.remove("chat-open");
    document.querySelectorAll(".mobile-app-nav button").forEach(button=>button.classList.remove("active"));
