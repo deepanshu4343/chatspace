@@ -65,3 +65,14 @@ Last updated: 2026-12-14
 - Development commit: `e02415d5242ab22a52d104643bcf140a12bf8b52`.
 - All three CI workflows passed on the immediately preceding code commit `b868275c9834243fac010d07c2f3922e5cff5bf6`. The GitHub Actions run list had not yet exposed runs for the newest follow-up commit at the time of this update; do not treat the latest UI-only change as independently CI-verified yet.
 - Production Render and the production Neon branch remain untouched.
+
+
+## Chat PIN security hardening (14 Dec 2026)
+- Added persistent failed-attempt counters and lockout expiry columns to `chat_lock_pins`, with an idempotent schema upgrade.
+- Both the HTTP unlock endpoint and Socket.IO private-chat unlock now share the same PIN verification and lockout logic.
+- Five incorrect PIN attempts trigger a 15-minute lockout; attempts and expiry persist in PostgreSQL across reconnects and server restarts. A successful PIN resets the counters.
+- PIN comparison remains timing-safe; attempts during an active lockout are rejected before running scrypt.
+- Added repository integration coverage for the five-attempt lockout and reset, and extended the Neon schema verifier.
+- Commits: migration `de8806f`, repository `ec26977`, server enforcement `b707e6a`, schema verifier `71d5413`, integration test `5dd6c60`.
+- CI for `5dd6c60` was queued/in progress at the time of this note. Do not call this change CI-verified until all relevant workflows complete successfully.
+- No production database writes, merges, or deployments were performed.
