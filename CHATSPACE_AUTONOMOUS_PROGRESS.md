@@ -85,3 +85,5 @@ Last updated: 2026-12-14
 - Test commit: `81be74e6b112107bb18fb3e37d185e965e2af3db`.
 - The prior head `4530f6155b` has all three workflows completed successfully (ChatSpace CI, Neon migration checks, and Neon migration branch checks). The new integration-test commit is awaiting its own workflow results; do not treat it as verified until they complete.
 - All tests use disposable CI accounts; production Neon and Render remain untouched.
+
+- Follow-up test correction `997620d71e6eaabd350aba63e7a95de8ee714c05`: the fifth incorrect PIN itself returns the lockout response (HTTP 429 / Socket.IO 15-minute error); the integration assertions now check that exact threshold and also verify that a correct PIN is rejected while locked. CI has been triggered for this corrected test commit and is queued/running.
