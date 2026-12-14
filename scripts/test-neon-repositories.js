@@ -438,12 +438,18 @@ async function main() {
     firstSocket.on("private message", () => { senderGotRecipientEvent = true; });
     const recipientEvent = new Promise(resolve => secondSocket.once("private message", resolve));
     const senderAck = new Promise(resolve => firstSocket.once("private message sent", resolve));
-    firstSocket.emit("private message", { to: second.username, text: "CI socket delivery test" });
+    firstSocket.emit("private message", {
+      to: second.username,
+      text: "CI socket delivery test",
+      clientId: "ci-private-message-1"
+    });
     const [receivedMessage, sentAck] = await withTimeout(Promise.all([recipientEvent, senderAck]), "Socket.IO private message delivery timed out.");
     assert.equal(receivedMessage.text, "CI socket delivery test");
     assert.equal(receivedMessage.mine, false);
     assert.equal(sentAck.text, "CI socket delivery test");
     assert.equal(sentAck.mine, true);
+    assert.equal(sentAck.to, second.username);
+    assert.equal(sentAck.clientId, "ci-private-message-1");
     await new Promise(resolve => setTimeout(resolve, 200));
     assert.equal(senderGotRecipientEvent, false, "Sender must not receive a duplicate recipient event.");
 
