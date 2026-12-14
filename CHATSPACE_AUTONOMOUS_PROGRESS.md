@@ -32,7 +32,8 @@ Last updated: 2026-12-14
 - Added creator channel pages with public/unlisted/private visibility support, subscription toggling, and owner-only settings/deletion APIs.
 - Persisted Cloudinary public IDs and added asset cleanup when a creator deletes a long-form video; schema upgrade includes an idempotent add-column guard.
 - Long-form uploads use Cloudinary chunked uploads, cap at 500 MB for the Render free-tier temporary disk constraint, remove temp files, and clean up Cloudinary assets on database failure.
-- Added repository/API integration tests for video discovery, playback details, views, comments, and subscriptions. CI is pending for these newest changes.
+- Added repository/API integration tests for video discovery, playback details, views, comments, subscriptions, private visibility, and creator ownership.
+- Added a CI checker that compiles inline JavaScript from all root HTML pages, so browser-script syntax regressions are caught automatically.
 - Changes remain isolated on `neon-migration-prep`; no production deployment or production database writes were made.
 
 ## Critical blockers / release gates
