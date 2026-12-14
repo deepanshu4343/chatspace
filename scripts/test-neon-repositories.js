@@ -37,6 +37,13 @@ async function main() {
     firstId = Number(first.id);
     secondId = Number(second.id);
 
+    // Friend-directory lookup must find exact usernames first and must not
+    // interpret SQL wildcard characters in a supplied username as patterns.
+    const exactSearch = await users.searchUsers(first.username);
+    assert.equal(exactSearch.some(user => Number(user.id) === firstId), true);
+    const wildcardSearch = await users.searchUsers("%");
+    assert.equal(wildcardSearch.some(user => Number(user.id) === firstId), false);
+
     const testPassword = "ChatSpace-CI-" + suffix + "-safe";
     const passwordHash = await bcrypt.hash(testPassword, 4);
     await users.updateUser(firstId, { password_hash: passwordHash });
