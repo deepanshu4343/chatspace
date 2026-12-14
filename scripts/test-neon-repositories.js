@@ -125,6 +125,8 @@ async function main() {
     assert.equal((await videos.toggleSubscription(secondId, firstId)).subscribed, true);
     assert.equal((await videos.channel(firstId, secondId)).subscribed, true);
     assert.equal((await videos.creatorVideos(firstId, secondId)).some(row => Number(row.id) === Number(longVideo.id)), true);
+    assert.equal(await videos.setSettings(longVideo.id, secondId, {title:"Unauthorized",description:"",visibility:"public",commentsEnabled:true}), null, "Other creators must not edit a video.");
+    assert.equal(await videos.softDelete(longVideo.id, secondId), null, "Other creators must not delete a video.");
     const privateVideo = await videos.publish(firstId, { title: "CI private video", description: "Must not be public", videoUrl: "https://example.test/private.mp4", thumbnailUrl: null, category: "Other", visibility: "private", durationSeconds: 60 });
     assert.equal(await videos.findPublic(privateVideo.id), null, "Private videos must not be publicly addressable.");
     assert.equal((await videos.creatorVideos(firstId, firstId)).some(row => Number(row.id) === Number(privateVideo.id)), true, "Creators must be able to manage their private uploads.");
