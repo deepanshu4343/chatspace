@@ -15,8 +15,8 @@ function numberRow(row) {
 
 async function publish(channelId, video) {
   return numberRow(await queryOne(
-    `INSERT INTO videos(channel_id,title,description,video_url,thumbnail_url,category,visibility,duration_seconds,status,created_at)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,'published',$9) RETURNING *`,
+    `INSERT INTO videos(channel_id,title,description,video_url,cloudinary_public_id,thumbnail_url,category,visibility,duration_seconds,status,created_at)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'published',$10) RETURNING *`,
     [channelId,video.title,video.description,video.videoUrl,video.cloudinaryPublicId || null,video.thumbnailUrl || null,video.category,video.visibility,video.durationSeconds,Date.now()]
   ));
 }
