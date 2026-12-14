@@ -13,6 +13,7 @@ const messages = require("../repositories/messages");
 const publicMessages = require("../repositories/public-messages");
 const reels = require("../repositories/reels");
 const stories = require("../repositories/stories");
+const videos = require("../repositories/videos");
 
 function withTimeout(promise, label) {
   return new Promise((resolve, reject) => {
@@ -112,6 +113,18 @@ async function main() {
     const story = await stories.create(firstId, "https://example.test/ci.jpg", "CI story");
     assert.equal((await stories.listActive(secondId)).some(row => row.id === story.id), true);
     assert.ok(await stories.markViewed(story.id, secondId));
+
+    const longVideo = await videos.publish(firstId, { title: "CI long-form video", description: "Long-form video integration test", videoUrl: "https://example.test/ci-long.mp4", thumbnailUrl: null, category: "Education", visibility: "public", durationSeconds: 125 });
+    assert.ok(longVideo);
+    assert.equal((await videos.listPublic({ search: "CI long-form" })).some(row => Number(row.id) === Number(longVideo.id)), true);
+    assert.equal((await videos.findPublic(longVideo.id)).title, "CI long-form video");
+    assert.equal(await videos.recordView(longVideo.id, secondId), true);
+    assert.equal(await videos.recordView(longVideo.id, secondId), false);
+    assert.ok(await videos.addComment(longVideo.id, secondId, "Video CI comment"));
+    assert.equal((await videos.listComments(longVideo.id)).some(row => row.text === "Video CI comment"), true);
+    assert.equal((await videos.toggleSubscription(secondId, firstId)).subscribed, true);
+    assert.equal((await videos.channel(firstId, secondId)).subscribed, true);
+    assert.equal((await videos.creatorVideos(firstId, secondId)).some(row => Number(row.id) === Number(longVideo.id)), true);
 
     const port = crypto.randomInt(32000, 45000);
     const baseUrl = "http://127.0.0.1:" + port;
@@ -345,6 +358,14 @@ async function main() {
     assert.equal(ciReel.isOwner, false, "A public username must never make an ordinary creator appear as the owner.");
     const commentsResponse = await fetch(baseUrl + "/api/reels/" + reel.id + "/comments", { headers: { Cookie: secondCookie } });
     assert.equal((await commentsResponse.json()).disabled, true);
+    const videosResponse = await fetch(baseUrl + "/api/videos?q=CI+long-form", { headers: { Cookie: secondCookie } });
+    const videosData = await videosResponse.json();
+    assert.equal(videosResponse.status, 200);
+    assert.equal(videosData.videos.some(row => Number(row.id) === Number(longVideo.id)), true);
+    const videoDetailResponse = await fetch(baseUrl + "/api/videos/" + longVideo.id, { headers: { Cookie: secondCookie } });
+    assert.equal(videoDetailResponse.status, 200);
+    const videoCommentResponse = await fetch(baseUrl + "/api/videos/" + longVideo.id + "/comments", { headers: { Cookie: secondCookie } });
+    assert.equal((await videoCommentResponse.json()).comments.length, 1);
     const storiesResponse = await fetch(baseUrl + "/api/stories", { headers: { Cookie: secondCookie } });
     const storiesData = await storiesResponse.json();
     assert.equal(storiesResponse.status, 200);
