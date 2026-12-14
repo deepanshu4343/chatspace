@@ -378,7 +378,7 @@ router.post("/verify-code", async (req, res) => {
   try {
     const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
     const code = typeof req.body.code === "string" ? req.body.code.trim() : "";
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username) || !/^\\d{6}$/.test(code)) {
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username) || !/^\d{6}$/.test(code)) {
       return res.status(400).json({ error: "Enter your username and the 6-digit code." });
     }
 
