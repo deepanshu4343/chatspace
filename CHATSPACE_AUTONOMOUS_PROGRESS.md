@@ -21,11 +21,12 @@ Last updated: 2026-12-14
 - SQLite backup exporter was merged separately to main (PR #2).
 - SQLite backup inspected earlier contained table schema but zero users, contacts, private messages, Reels, or Stories.
 
-## Work in progress in this session
-- Added persistent wrong-verification-code attempt counters and a 15-minute lockout after five failed attempts.
-- Updated schema verifier and integration tests for the lockout behavior.
-- Updated migration audit documentation.
-- These edits are being committed to the isolated migration branch; they are not deployed.
+## Latest verified work
+- Persistent wrong-verification-code attempt counters and a 15-minute lockout after five failed attempts; schema verifier and integration tests cover it.
+- All three GitHub Actions workflows passed on commit `f0c1ed4eb8c4ae6a7c084c1e233d70ab07184bd6`.
+- Hardened owner-only moderation authorization: it now requires immutable `OWNER_USER_ID`; public usernames no longer grant admin privileges.
+- Hardened Reel upload: reject absent/invalid duration metadata, enforce the 90-second maximum, remove temporary files, and clean up uploaded Cloudinary assets when database persistence fails.
+- Updated migration audit documentation. These changes remain isolated on `neon-migration-prep`; no production deployment or database writes were made.
 
 ## Critical blockers / release gates
 1. Run all CI workflows on the newest commit and inspect failures.
