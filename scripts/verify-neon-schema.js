@@ -16,7 +16,7 @@ const required = {
   message_reactions: ["message_id", "user_id", "emoji"],
   message_receipts: ["message_id", "user_id", "read_at"],
   pinned_messages: ["message_id", "pinned_by", "pinned_at"],
-  chat_lock_pins: ["owner_id", "contact_id", "salt", "pin_hash"],
+  chat_lock_pins: ["owner_id", "contact_id", "salt", "pin_hash", "pin_attempt_count", "pin_locked_until"],
   general_chat_messages: ["id", "user_id", "username", "text", "created_at"],
   reels: ["id", "user_id", "video_url", "caption", "created_at", "status", "category", "comments_enabled", "hide_like_count"],
   reel_likes: ["reel_id", "user_id", "created_at"],
