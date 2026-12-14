@@ -61,7 +61,7 @@ async function serializeReel(row, viewerId) {
     dislikes: Number(s.dislikes), comments: Number(s.comments), views: Number(s.views),
     promotionalViews: Number(s.promotional_views), liked: Boolean(s.liked),
     disliked: Boolean(s.disliked), saved: Boolean(s.saved), following: Boolean(s.following),
-    isOwner: row.username.toLowerCase() === String(process.env.OWNER_USERNAME || "Owner-Deepanshu").toLowerCase()
+    isOwner: Number.isSafeInteger(Number(process.env.OWNER_USER_ID)) && Number(process.env.OWNER_USER_ID) > 0 && Number(row.user_id) === Number(process.env.OWNER_USER_ID)
   };
 }
 
