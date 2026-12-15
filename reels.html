@@ -107,6 +107,26 @@ body.create-reel-open #createReel{display:block!important;position:fixed!importa
 body.create-reel-open #feed{display:none!important}
 body.create-reel-open #reelsBottomNav{display:none!important}
 #createReel .create-reel-close{float:right;background:#292929!important;color:#fff!important;border:1px solid #555!important;border-radius:50%!important;width:40px;height:40px;padding:0!important;font-size:20px}
+
+/* Professional in-app comments and double-tap feedback */
+#commentsModal{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:18px;background:#000b;backdrop-filter:blur(8px)}
+#commentsModal.open{display:flex}
+.comments-sheet{width:min(560px,100%);height:min(680px,82dvh);display:flex;flex-direction:column;overflow:hidden;background:#111820;border:1px solid #344553;border-radius:22px;box-shadow:0 24px 90px #000c}
+.comments-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid #293946}
+.comments-head h2{margin:0;font-size:18px}.comments-close{width:36px;height:36px;padding:0;background:#263541;color:#fff;border:0;border-radius:50%;font-size:21px}
+.comments-list{flex:1;overflow:auto;padding:14px 18px}
+.comment-row{display:flex;gap:11px;padding:12px 0;border-bottom:1px solid #25323c}
+.comment-avatar{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:50%;background:#253a49;color:#b8f5e6;font-weight:800}
+.comment-body{min-width:0;flex:1}.comment-user{font-size:13px;font-weight:800;color:#f4f7fa}.comment-time{font-size:11px;color:#8798a4;margin-left:7px}.comment-text{font-size:14px;line-height:1.45;color:#e1e8ed;margin-top:4px;overflow-wrap:anywhere}
+.comments-empty{padding:55px 15px;text-align:center;color:#9aabb6}.comments-empty strong{display:block;color:#f0f4f6;font-size:16px;margin-bottom:7px}
+.comments-form{display:flex;gap:9px;padding:14px;border-top:1px solid #293946;background:#0d141b}
+.comments-form input{min-width:0;flex:1;border-radius:24px;padding:12px 16px;background:#1b2731;border:1px solid #344553}
+.comments-form button{border-radius:22px;padding:0 18px;background:#b5f34b;color:#142006}
+.reel-heart{position:absolute;z-index:8;left:50%;top:45%;transform:translate(-50%,-50%) scale(.25);font-size:100px;line-height:1;color:#fff;text-shadow:0 5px 30px #0009;opacity:0;pointer-events:none}
+.reel-heart.pop{animation:reelHeartPop .75s ease-out}
+@keyframes reelHeartPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.25)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}55%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.85)}}
+#longVideosShortcut{top:76px!important;right:16px!important;z-index:6!important}
+@media(max-width:720px){#commentsModal{align-items:flex-end;padding:0}.comments-sheet{width:100%;height:min(76dvh,680px);border-radius:22px 22px 0 0;border-bottom:0}.comments-head{padding:16px}.comments-form{padding-bottom:max(14px,env(safe-area-inset-bottom))}.reel-heart{font-size:86px}}
 </style>
 </head>
 <body>
@@ -140,6 +160,7 @@ body.create-reel-open #reelsBottomNav{display:none!important}
 </div>
 <a id="longVideosShortcut" href="/videos" aria-label="Browse long-form videos">▣ Videos</a>
 <style>#longVideosShortcut{position:fixed;z-index:60;right:16px;top:12px;padding:9px 13px;border:1px solid #3c4a58;border-radius:999px;background:#121a25;color:#fff;text-decoration:none;font-size:13px;font-weight:700;box-shadow:0 5px 20px #0008}#longVideosShortcut:hover{border-color:#25d5b2;color:#25d5b2}</style>
+<section id="commentsModal" aria-hidden="true"><div class="comments-sheet" role="dialog" aria-modal="true" aria-labelledby="commentsTitle"><div class="comments-head"><h2 id="commentsTitle">Comments</h2><button type="button" class="comments-close" id="closeComments" aria-label="Close comments">×</button></div><div class="comments-list" id="commentsList"><div class="comments-empty">Loading comments…</div></div><form class="comments-form" id="commentsForm"><input id="commentInput" maxlength="500" autocomplete="off" placeholder="Add a comment…" aria-label="Write a comment"><button type="submit" id="sendComment">Post</button></form></div></section>
 <nav id="reelsBottomNav" aria-label="ChatSpace navigation"><a href="/chat?nav=chats"><span>▢</span><small>Chats</small></a><a href="/chat?nav=camera"><span>◎</span><small>Camera</small></a><a href="/chat?nav=friends"><span>♧</span><small>Friends</small></a><a href="/reels" class="active"><span>▶</span><small>Reels</small></a><a href="/discover"><span>✦</span><small>Discover</small></a><a href="/chat?nav=profile"><span>☺</span><small>Profile</small></a></nav>
 <script>
 const feed=document.getElementById("feed"),statusBox=document.getElementById("status");
@@ -184,6 +205,45 @@ feed.addEventListener("click",e=>{
 feed.addEventListener("touchstart",e=>{feed.dataset.touchY=String(e.touches[0].clientY);},{passive:true});
 feed.addEventListener("touchend",e=>{const start=Number(feed.dataset.touchY||0),delta=e.changedTouches[0].clientY-start;if(Math.abs(delta)<45)return;const cards=[...feed.querySelectorAll(".reel")];const current=cards.findIndex(card=>{const r=card.getBoundingClientRect();return r.top<innerHeight*.5&&r.bottom>innerHeight*.5;});const next=cards[Math.max(0,Math.min(cards.length-1,current+(delta<0?1:-1)))];next?.scrollIntoView({behavior:"smooth",block:"start"});},{passive:true});
 document.addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;const cards=[...feed.querySelectorAll(".reel")];const current=cards.findIndex(card=>{const r=card.getBoundingClientRect();return r.top<innerHeight*.5&&r.bottom>innerHeight*.5;});cards[Math.max(0,Math.min(cards.length-1,current+(e.key==="ArrowDown"?1:-1))) ]?.scrollIntoView({behavior:"smooth",block:"start"});});
+
+let commentsReelId=null;
+const commentsModal=document.getElementById("commentsModal");
+function closeComments(){commentsModal.classList.remove("open");commentsModal.setAttribute("aria-hidden","true");commentsReelId=null;}
+document.getElementById("closeComments").addEventListener("click",closeComments);
+commentsModal.addEventListener("click",e=>{if(e.target===commentsModal)closeComments();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&commentsModal.classList.contains("open"))closeComments();});
+function renderComments(items){
+ const list=document.getElementById("commentsList");
+ if(!items.length){list.innerHTML='<div class="comments-empty"><strong>Be the first to comment</strong>Start a friendly conversation.</div>';return;}
+ list.innerHTML=items.slice().reverse().map(c=>'<div class="comment-row"><div class="comment-avatar">'+esc((c.username||"?").slice(0,1).toUpperCase())+'</div><div class="comment-body"><div><span class="comment-user">@'+esc(c.username||"user")+'</span></div><div class="comment-text">'+esc(c.text||"")+'</div></div></div>').join("");
+}
+async function openComments(id){
+ commentsReelId=id;commentsModal.classList.add("open");commentsModal.setAttribute("aria-hidden","false");
+ document.getElementById("commentsList").innerHTML='<div class="comments-empty">Loading comments…</div>';
+ document.getElementById("commentInput").value="";
+ try{const data=await api("/api/reels/"+id+"/comments");renderComments(data.comments||[]);setTimeout(()=>document.getElementById("commentInput").focus(),120);}
+ catch(err){document.getElementById("commentsList").innerHTML='<div class="comments-empty">'+esc(err.message)+'</div>';}
+}
+document.getElementById("commentsForm").addEventListener("submit",async e=>{
+ e.preventDefault();const input=document.getElementById("commentInput"),text=input.value.trim();if(!text||!commentsReelId)return;
+ const button=document.getElementById("sendComment");button.disabled=true;
+ try{const id=commentsReelId;await api("/api/reels/"+id+"/comments",{method:"POST",body:JSON.stringify({text})});input.value="";const data=await api("/api/reels/"+id+"/comments");renderComments(data.comments||[]);const reel=reels.find(r=>String(r.id)===String(id));if(reel)reel.comments=(data.comments||[]).length;const card=feed.querySelector('.reel[data-id="'+CSS.escape(String(id))+'"]');const stat=card?.querySelector(".stats");if(stat&&reel)stat.textContent=reel.views+" views · "+(reel.hideLikeCount?"likes hidden":reel.likes+" likes")+" · "+(reel.commentsEnabled?reel.comments+" comments":"comments off");}
+ catch(err){statusBox.textContent=err.message;}finally{button.disabled=false;}
+});
+async function likeReel(id){
+ const reel=reels.find(r=>String(r.id)===String(id));if(!reel||reel.demo)return;
+ const data=await api("/api/reels/"+id+"/like",{method:"POST",body:"{}"});reel.liked=data.liked;reel.disliked=false;reel.likes=data.likes;reel.dislikes=data.dislikes;
+ const card=feed.querySelector('.reel[data-id="'+CSS.escape(String(id))+'"]');if(card){const button=card.querySelector('[data-action="like"]');if(button){button.innerHTML=(reel.liked?"♥":"♡")+' <small>'+(reel.hideLikeCount?"Like":esc(reel.likes))+'</small>'; }const stat=card.querySelector(".stats");if(stat)stat.textContent=reel.views+" views · "+(reel.hideLikeCount?"likes hidden":reel.likes+" likes")+" · "+(reel.commentsEnabled?reel.comments+" comments":"comments off");}
+}
+function showHeart(card){const heart=card.querySelector(".reel-heart");if(!heart)return;heart.classList.remove("pop");void heart.offsetWidth;heart.classList.add("pop");}
+let lastVideoTap={time:0,x:0,y:0,id:null};
+feed.addEventListener("touchend",e=>{
+ const video=e.target.closest(".reel video");if(!video)return;const touch=e.changedTouches[0],card=video.closest(".reel"),id=card?.dataset.id;if(!id||card.classList.contains("demo-reel"))return;
+ const now=Date.now(),dx=touch.clientX-lastVideoTap.x,dy=touch.clientY-lastVideoTap.y;
+ if(lastVideoTap.id===id&&now-lastVideoTap.time<320&&Math.hypot(dx,dy)<42){lastVideoTap.time=0;showHeart(card);const reel=reels.find(r=>String(r.id)===String(id));if(!reel?.liked)likeReel(id).catch(err=>statusBox.textContent=err.message);}
+ else lastVideoTap={time:now,x:touch.clientX,y:touch.clientY,id};
+},{passive:true});
+feed.addEventListener("dblclick",e=>{const video=e.target.closest(".reel video");if(!video)return;const card=video.closest(".reel"),id=card?.dataset.id;if(!id||card.classList.contains("demo-reel"))return;showHeart(card);const reel=reels.find(r=>String(r.id)===String(id));if(!reel?.liked)likeReel(id).catch(err=>statusBox.textContent=err.message);});
 async function load(){try{const me=await api("/api/auth/me");if((me.user?.username||"").toLowerCase()==="owner-deepanshu"){document.getElementById("ownerTools").hidden=false;document.getElementById("loadClaims").click();document.getElementById("loadReports").click();}const d=await api("/api/reels?feed="+activeFeed);reels=d.reels||[];render();}catch(e){feed.innerHTML='<div class="empty"><p>'+esc(e.message)+'</p><button type="button" id="retryFeed">Try again</button></div>';document.getElementById("retryFeed")?.addEventListener("click",load);}}
 document.getElementById("publishForm").addEventListener("submit",async e=>{
  e.preventDefault();const file=document.getElementById("videoFile").files[0],url=document.getElementById("videoUrl").value.trim(),caption=document.getElementById("caption").value,category=document.getElementById("reelCategory").value,rightsConfirmed=document.getElementById("rightsConfirmed").checked;
@@ -201,11 +261,11 @@ document.getElementById("publishForm").addEventListener("submit",async e=>{
 feed.addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const id=b.dataset.id,action=b.dataset.action;try{
  if(action==="follow"){const r=reels.find(x=>x.id==id);const d=await api("/api/creators/"+r.creatorId+"/follow",{method:"POST",body:"{}"});r.following=d.following;statusBox.textContent=(d.following?"Following @":"Unfollowed @")+d.username+" · "+d.followers+" followers";render();}
  if(action==="creator-profile"){const r=reels.find(x=>x.id==id);const p=await api("/api/creators/"+r.creatorId);statusBox.textContent="@"+p.creator.username+" · "+p.followers+" followers · "+p.reelCount+" public Reels"+(p.isMe?" · Your profile":"");}
- if(action==="like"){const d=await api("/api/reels/"+id+"/like",{method:"POST",body:"{}"});const r=reels.find(x=>x.id==id);r.liked=d.liked;r.disliked=false;r.likes=d.likes;r.dislikes=d.dislikes;render();}
+ if(action==="like"){await likeReel(id);}
  if(action==="dislike"){const d=await api("/api/reels/"+id+"/dislike",{method:"POST",body:"{}"});const r=reels.find(x=>x.id==id);r.disliked=d.disliked;r.likes=d.likes;r.dislikes=d.dislikes;r.liked=false;render();}
  if(action==="save"){const d=await api("/api/reels/"+id+"/save",{method:"POST",body:"{}"});const r=reels.find(x=>x.id==id);r.saved=d.saved;render();}
  if(action==="share"){const url=location.origin+"/reels#"+id;if(navigator.share)await navigator.share({title:"ChatSpace Reel",url});else{await navigator.clipboard.writeText(url);statusBox.textContent="Reel link copied.";}}
- if(action==="comment"){const r=reels.find(x=>x.id==id);if(!r.commentsEnabled){statusBox.textContent="Comments are turned off for this Reel.";return;}const data=await api("/api/reels/"+id+"/comments");const lines=(data.comments||[]).slice().reverse().map(c=>"@"+c.username+": "+c.text);const existing=lines.length?lines.join("\n"):"No comments yet.";const text=prompt("Comments:\n\n"+existing+"\n\nWrite a comment (leave blank to close):");if(text?.trim()){await api("/api/reels/"+id+"/comments",{method:"POST",body:JSON.stringify({text})});statusBox.textContent="Comment added.";}}
+ if(action==="comment"){const r=reels.find(x=>x.id==id);if(!r?.commentsEnabled){statusBox.textContent="Comments are turned off for this Reel.";return;}await openComments(id);}
  if(action==="copyright"){const claimantName=prompt("Your name:");if(!claimantName?.trim())return;const contact=prompt("Your contact email:");if(!contact?.trim())return;const workDescription=prompt("Describe your original work:");if(!workDescription?.trim())return;const details=prompt("Explain why this Reel uses your work without permission:");if(!details?.trim())return;const result=await api("/api/reels/"+id+"/copyright-report",{method:"POST",body:JSON.stringify({claimantName,contact,workDescription,details})});statusBox.textContent=result.message;}
  if(action==="not-interested"){const result=await api("/api/reels/"+id+"/not-interested",{method:"POST",body:"{}"});statusBox.textContent=result.message;await load();}
  if(action==="report"){const kind=prompt("Report reason: enter COPYRIGHT if this uses your work without permission, or describe another issue.");if(kind?.trim().toUpperCase()==="COPYRIGHT"){const claimantName=prompt("Your name:");const contact=prompt("Your contact email:");const workDescription=prompt("Describe your original work:");const details=prompt("Explain why this Reel infringes your work:");if(claimantName&&contact&&workDescription&&details){const result=await api("/api/reels/"+id+"/copyright-report",{method:"POST",body:JSON.stringify({claimantName,contact,workDescription,details})});statusBox.textContent=result.message;}}else if(kind?.trim()){await api("/api/reels/"+id+"/report",{method:"POST",body:JSON.stringify({reason:kind})});statusBox.textContent="Report sent for review.";}}
