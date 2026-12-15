@@ -1888,7 +1888,7 @@ start();
    byId("mobileNavChats")?.classList.add("active");
    const contacts=byId("contacts");contacts?.closest("aside")?.scrollTo({top:0,behavior:"smooth"});
  });
- byId("mobileNavProfile")?.addEventListener("click",()=>byId("settingsButton")?.click());
+ byId("mobileNavProfile")?.addEventListener("click",()=>{window.location.href="/profile";});
  document.addEventListener("keydown",e=>{if(e.key==="Escape"){overlay?.classList.remove("open");byId("chatStoryViewer")?.classList.remove("open");}});
  // Restore the requested bottom-tab when returning from Reels.
  const requestedTab=new URLSearchParams(location.search).get("nav");
