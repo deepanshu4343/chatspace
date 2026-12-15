@@ -698,7 +698,7 @@ header{background:#202c33;border-bottom:1px solid #26343b;min-height:68px}
   <div class="story-strip" id="chatStoriesList"><span style="color:#9aabba">Loading stories…</span></div>
   <form id="chatStoryForm"><div class="story-upload-row"><input id="chatStoryFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required><input id="chatStoryCaption" type="text" maxlength="180" placeholder="Add a caption (optional)"><button class="story-upload" id="chatStorySubmit" type="submit">＋ Share story</button></div><div id="chatStoriesStatus" role="status"></div><img id="chatStoryPreview" alt="Selected story preview" style="display:none;max-width:180px;max-height:220px;object-fit:cover;border-radius:12px;margin-top:10px"></form>
  </div>
- <div class="story-viewer" id="chatStoryViewer"><div class="story-viewer-inner" id="chatStoryViewerInner"><button class="story-viewer-close" id="closeChatStoryViewer" type="button">✕</button><div id="chatStoryDemoVisual" style="display:none;width:100%;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:18px;font-size:clamp(50px,15vw,100px);text-align:center;padding:25px"><span id="chatStoryDemoEmoji"></span><strong id="chatStoryDemoTitle" style="font-size:22px;color:white"></strong><small style="font-size:12px;color:#ffffffbb">CHATSPACE DEMO STORY</small></div><img id="chatStoryImage" alt="Story"><div class="story-viewer-caption" id="chatStoryViewerCaption"></div></div></div>
+ <div class="story-viewer" id="chatStoryViewer"><div class="story-viewer-inner" id="chatStoryViewerInner"><button class="story-viewer-close" id="closeChatStoryViewer" type="button">✕</button><img id="chatStoryImage" alt="Story"><div class="story-viewer-caption" id="chatStoryViewerCaption"></div></div></div>
 </section>
 
 <div class="camera-studio" id="cameraStudio" role="dialog" aria-modal="true" aria-label="ChatSpace live camera">
@@ -1835,8 +1835,8 @@ $("previewToggle").addEventListener("change", () => {
  }
  function openStory(index){
   const story=items[index];if(!story||!story.imageUrl)return;
-  const image=$("chatStoryImage"),visual=$("chatStoryDemoVisual"),inner=$("chatStoryViewerInner");
-  visual.style.display="none";image.style.display="block";image.src=story.imageUrl;
+  const image=$("chatStoryImage"),inner=$("chatStoryViewerInner");
+  image.style.display="block";image.src=story.imageUrl;
   inner.style.background="#05080e";
   $("chatStoryViewerCaption").textContent=story.caption||story.creator||"";
   viewer.classList.add("open");
@@ -1845,6 +1845,7 @@ $("previewToggle").addEventListener("change", () => {
  function open(){overlay.classList.add("open");load();}
  $("openChatStories")?.addEventListener("click",open);
  viewer.addEventListener("click",e=>{if(e.target===viewer)viewer.classList.remove("open");});
+ $("closeChatStoryViewer")?.addEventListener("click",()=>viewer.classList.remove("open"));
  $("chatStoryFile").addEventListener("change",()=>{
   const file=$("chatStoryFile").files?.[0],preview=$("chatStoryPreview");
   if(!file){preview.style.display="none";$("chatStoriesStatus").textContent="";return;}
