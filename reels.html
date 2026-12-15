@@ -107,7 +107,7 @@ header,.left-nav,.side{display:none!important}
 <div class="layout">
 <aside class="left-nav"><a class="active" href="/reels"><span class="nav-icon">⌂</span> Home</a><button type="button" id="navExplore"><span class="nav-icon">⌕</span> Explore</button><button type="button" id="navFollowing"><span class="nav-icon">♧</span> Following</button><button type="button" id="navSaved"><span class="nav-icon">▣</span> Saved</button><div class="nav-divider"></div><div class="nav-title">YOU</div><a href="/creator-studio"><span class="nav-icon">▤</span> Your Studio</a><a href="/chat"><span class="nav-icon">←</span> Back to Chat</a></aside>
 <section class="feed" id="feed"><div class="empty">Loading Reels…</div></section>
-<aside class="side">
+<aside class="side" id="createReel">
 <h2>✨ Create a Reel</h2>
 <p>Upload a video from your device or use a public video link.</p>
 <form id="publishForm">
@@ -136,6 +136,8 @@ header,.left-nav,.side{display:none!important}
 <nav id="reelsBottomNav" aria-label="ChatSpace navigation"><a href="/chat?nav=chats"><span>▢</span><small>Chats</small></a><a href="/chat?nav=camera"><span>◎</span><small>Camera</small></a><a href="/chat?nav=friends"><span>♧</span><small>Friends</small></a><a href="/reels" class="active"><span>▶</span><small>Reels</small></a><a href="/discover"><span>✦</span><small>Discover</small></a><a href="/chat?nav=profile"><span>☺</span><small>Profile</small></a></nav>
 <script>
 const feed=document.getElementById("feed"),statusBox=document.getElementById("status");
+function openCreateReel(){if(location.hash!=="#createReel")return;const panel=document.getElementById("createReel");if(panel){panel.scrollIntoView({behavior:"smooth",block:"start"});const input=document.getElementById("videoFile");if(input)setTimeout(()=>input.focus({preventScroll:true}),350);}}
+window.addEventListener("hashchange",openCreateReel);document.addEventListener("DOMContentLoaded",openCreateReel);setTimeout(openCreateReel,120);
 let reels=[];let activeFeed="for-you";
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options,headers:options.body instanceof FormData?{}:{"Content-Type":"application/json",...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d;}
