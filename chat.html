@@ -509,6 +509,118 @@ header{background:#202c33;border-bottom:1px solid #26343b;min-height:68px}
 .chat-empty h2{font-size:25px;color:#e9edef;margin:0 0 9px}
 .chat-empty p{font-size:14px;margin:0}
 @media(max-width:650px){aside{max-width:none;width:100%;background:#111b21}.side-header{padding:13px 14px}.contact{padding:12px 13px}.chat-filters{padding-bottom:10px}}
+
+/* CHATSPACE — SNAP-INSPIRED VISUAL OVERHAUL */
+:root{
+ --bg:#080a12;--panel:#101522;--sidebar:#0c1120;--border:#252b40;
+ --accent:#ffe500;--text:#f7f8ff;--muted:#a1a9bd;--bubble:#20283b;
+ --mine:#34305d;--header:#111827;--input:#1a2234;
+}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#080a12;color:#f7f8ff}
+.app{max-width:none;height:100dvh;background:radial-gradient(ellipse at 20% 0%,#34285b55,transparent 38%),#0b0f1b}
+aside{width:390px;background:linear-gradient(180deg,#11182a 0%,#0b1120 100%);border-right:1px solid #ffffff12;padding-bottom:112px}
+.side-header{padding:22px 18px 17px;background:linear-gradient(145deg,#242044 0%,#151c30 58%,#101827 100%);border-bottom:1px solid #ffffff12}
+.top-row{align-items:flex-start;flex-direction:column;gap:17px;margin-bottom:19px}
+.logo{font-size:30px;letter-spacing:-1.6px;font-weight:950;color:#fff}
+.logo .accent{color:#ffe500;text-shadow:0 0 24px #ffe50055}
+.top-row>div:last-child{width:100%;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px!important;align-items:stretch!important}
+.top-row>div:last-child button,.top-row>div:last-child a{
+ min-width:0;min-height:39px;display:flex;align-items:center;justify-content:center;
+ padding:7px 5px;border:1px solid #ffffff16;border-radius:12px;
+ background:#ffffff0b;color:#eef1ff;font-size:11px;font-weight:750;
+ text-align:center;text-decoration:none;white-space:nowrap;overflow:hidden;
+ transition:background .18s,border-color .18s,transform .18s
+}
+.top-row>div:last-child button:hover,.top-row>div:last-child a:hover{
+ background:#ffe50018;border-color:#ffe50088;transform:translateY(-2px)
+}
+#newChatButton{background:#ffe500!important;color:#17140a!important;border-color:#ffe500!important;font-weight:900!important}
+.profile{gap:12px;padding:12px 11px;border:1px solid #ffffff12;border-radius:17px;background:#ffffff08}
+.avatar{width:46px;height:46px;background:linear-gradient(135deg,#ffe500,#ff9e43);color:#211900;box-shadow:0 0 0 4px #ffe50020,0 8px 22px #0005;font-weight:900}
+.profile-name{font-size:13px;color:#fff}
+.status{color:#6ff0b2;font-weight:700}
+.logout{border:1px solid #ffffff1b;background:#ffffff0b;color:#dce3f5;border-radius:11px}
+.search-wrap{padding:17px 15px 11px}
+.search{padding:14px 16px;border:1px solid #ffffff15;border-radius:15px;background:#ffffff0b;color:#fff;font-size:13px}
+.search:focus{border-color:#ffe500;box-shadow:0 0 0 4px #ffe50017}
+.contact-heading{padding:13px 18px 8px;color:#929bb1;font-size:10px;font-weight:850;letter-spacing:1.5px}
+.chat-filters{display:flex;gap:7px;padding:7px 14px 13px;overflow-x:auto}
+.chat-filter{border:1px solid #ffffff14!important;border-radius:999px!important;background:#ffffff09!important;color:#c3c9d9!important;padding:8px 13px!important;font-size:11px!important;font-weight:750}
+.chat-filter.active{background:#ffe500!important;color:#17140a!important;border-color:#ffe500!important}
+.contact{margin:4px 9px;padding:13px 12px;border:1px solid transparent;border-radius:16px;border-bottom:0;transition:.18s}
+.contact:hover,.contact.active{background:linear-gradient(100deg,#ffe50016,#8b72ff12);border-color:#ffe50030}
+.contact-name{font-size:13px;color:#f7f8ff}
+.contact-status{color:#a1a9bd}
+main{background:radial-gradient(ellipse at 80% 0%,#302a5740,transparent 42%),#0b101c;padding-bottom:112px}
+header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px solid #ffffff12;backdrop-filter:blur(18px)}
+#chatTitle{font-size:17px;font-weight:850;letter-spacing:-.3px}
+#chatStatus{color:#9ba6bd;font-size:12px}
+.header-actions .icon-btn{width:43px;height:43px;border-radius:14px;background:#ffffff0b;border:1px solid #ffffff18}
+.header-actions .icon-btn:hover{border-color:#ffe50088;background:#ffe50015}
+#messages{padding:30px;background-image:radial-gradient(#ffffff09 1px,transparent 1px);background-size:25px 25px}
+.chat-empty,.empty{max-width:440px;margin:auto;padding:40px 34px;text-align:center;border:1px solid #ffffff15;border-radius:28px;background:linear-gradient(145deg,#1c2440dd,#111827dd);box-shadow:0 25px 80px #0005;backdrop-filter:blur(18px)}
+.chat-empty-mark{width:76px;height:76px;display:grid;place-items:center;margin:0 auto 20px;border-radius:25px;background:linear-gradient(145deg,#ffe500,#ffad38);color:#1a1600;font-size:36px;box-shadow:0 12px 34px #ffe50030}
+.chat-empty h2{font-size:24px;letter-spacing:-.8px;margin:0 0 10px;color:#fff}
+.chat-empty p{font-size:13px;line-height:1.7;color:#aab3c8;margin:0}
+.bubble{padding:13px 16px;border-radius:7px 19px 19px;background:linear-gradient(145deg,#222c43,#1a2336);border:1px solid #ffffff10;box-shadow:0 7px 22px #0003}
+.message.mine .bubble{background:linear-gradient(135deg,#5143a0,#35306c);border-color:#a99aff45;border-radius:19px 7px 19px 19px}
+.composer{padding:15px 20px;background:#111827;border-top:1px solid #ffffff12}
+#input{height:52px;border-radius:17px;background:#1b2436;border:1px solid #ffffff14;color:#fff;padding:15px 18px}
+#input:focus{border-color:#ffe500;box-shadow:0 0 0 4px #ffe50016}
+#send{width:52px;height:52px;background:#ffe500;color:#151300;box-shadow:0 7px 24px #ffe50030;font-size:22px}
+#send:hover{transform:scale(1.06);filter:brightness(1.04)}
+.mobile-app-nav{
+ position:fixed;left:50%;transform:translateX(-50%);bottom:15px;z-index:1100;
+ width:min(760px,calc(100% - 44px));height:78px;padding:8px 13px;
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;
+ background:linear-gradient(110deg,#171a27f7,#101522f7);border:1px solid #ffffff20;
+ border-radius:24px;backdrop-filter:blur(24px);
+ box-shadow:0 18px 55px #000a,0 0 0 1px #ffffff08,inset 0 1px #ffffff12
+}
+.mobile-app-nav button,.mobile-app-nav a{position:relative;min-width:0;display:grid;justify-items:center;align-content:center;gap:4px;height:100%;padding:4px;border:0;border-radius:17px;background:transparent;color:#b8c0d2;text-decoration:none;transition:.18s}
+.mobile-app-nav span{font-size:24px;line-height:1.1}
+.mobile-app-nav small{font-size:10px;font-weight:750;letter-spacing:.2px;color:inherit}
+.mobile-app-nav button.active,.mobile-app-nav a:focus-visible{background:#ffe500;color:#171400;box-shadow:0 6px 22px #ffe50030}
+.mobile-app-nav button.active small{color:#171400}
+.mobile-app-nav #mobileNavCamera span{width:43px;height:43px;display:grid;place-items:center;background:#ffe500;color:#171400;border-radius:15px;font-size:26px;box-shadow:0 6px 20px #ffe50030}
+.mobile-app-nav #mobileNavCamera small{color:#ffe500}
+.mobile-app-nav button:hover,.mobile-app-nav a:hover{background:#ffffff12;color:#fff}
+.mobile-app-nav #mobileNavCamera:hover{background:transparent}
+.reels-corner{display:none}
+#toast{background:#24213a;border:1px solid #ffe50055;color:#fff;border-radius:14px;box-shadow:0 12px 35px #0008}
+.settings-panel,.friends-shell{background:#121a2b;border-color:#ffffff1b;border-radius:24px}
+.settings-action{background:#ffe500;color:#171400;border-radius:12px}
+@media(max-width:900px){
+ aside{width:340px}
+ .top-row>div:last-child{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:650px){
+ .app{height:100dvh}
+ aside{width:100%;padding-bottom:82px}
+ main{padding-bottom:82px}
+ .side-header{padding:16px 14px 13px}
+ .top-row{gap:12px;margin-bottom:13px}
+ .logo{font-size:26px}
+ .top-row>div:last-child{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px!important}
+ .top-row>div:last-child button,.top-row>div:last-child a{font-size:10px;min-height:36px}
+ .profile{padding:9px}
+ header{min-height:70px;padding:10px 13px}
+ #messages{padding:16px}
+ .chat-empty,.empty{padding:30px 22px;border-radius:23px}
+ .chat-empty h2{font-size:21px}
+ .composer{padding:10px}
+ .mobile-app-nav{left:0;right:0;bottom:0;transform:none;width:100%;height:76px;border-radius:21px 21px 0 0;border-bottom:0;padding:7px 8px max(7px,env(safe-area-inset-bottom))}
+ aside{padding-bottom:88px}
+ main{padding-bottom:88px}
+}
+@media(max-width:380px){
+ .top-row>div:last-child{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .mobile-app-nav{height:70px}
+ .mobile-app-nav span{font-size:22px}
+ .mobile-app-nav small{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){.contact,.mobile-app-nav button,.mobile-app-nav a,.icon-btn{transition:none!important}}
+
 </style>
 </head>
 
