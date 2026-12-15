@@ -39,6 +39,13 @@ app.get("/saved", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "
 app.get("/memories", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "memories.html")));
 app.get("/live", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "live.html")));
 app.get("/help", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "help.html")));
+
+app.get("/map", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "map.html")));
+app.get("/streaks", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "streaks.html")));
+app.get("/calls", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "calls.html")));
+app.get("/groups", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "groups.html")));
+app.get("/lenses", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "lenses.html")));
+app.get("/analytics", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "analytics.html")));
 app.get("/stories", requireAuth, (req, res) => res.redirect("/chat#stories"));
 app.get("/reels", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "reels.html")));
 app.get("/videos", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "videos.html")));
