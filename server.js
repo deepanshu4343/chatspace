@@ -34,6 +34,7 @@ app.get("/chat", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "c
 app.get("/discover", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "discover.html")));
 app.get("/communities", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "communities.html")));
 app.get("/notifications", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "notifications.html")));
+app.get("/profile", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "profile.html")));
 app.get("/stories", requireAuth, (req, res) => res.redirect("/chat#stories"));
 app.get("/reels", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "reels.html")));
 app.get("/videos", requireAuth, (req, res) => res.sendFile(path.join(__dirname, "videos.html")));
