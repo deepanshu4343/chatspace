@@ -254,8 +254,12 @@ header {
 }
 .settings-toggle input {width:19px;height:19px;accent-color:var(--accent)}
 .message-tools {
-  display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;
+  display:none;gap:5px;flex-wrap:wrap;margin-top:6px;
 }
+.message.tools-open .message-tools{display:flex}
+.message.tools-open{position:relative}
+.message.tools-open .bubble{outline:1px solid var(--accent);outline-offset:2px}
+
 .message-tools button,.reaction-list button {
   background:var(--input);color:var(--text);
   border:1px solid var(--border);border-radius:8px;
@@ -1039,7 +1043,50 @@ function addMessageActions(item, data, mine) {
   }
 
   item.appendChild(tools);
+
+  // Reveal message actions only after a deliberate long press (or right-click).
+  let holdTimer = null;
+  let startX = 0;
+  let startY = 0;
+  const cancelHold = () => {
+    if (holdTimer) clearTimeout(holdTimer);
+    holdTimer = null;
+  };
+  item.addEventListener("pointerdown", event => {
+    if (event.target.closest(".message-tools")) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    startX = event.clientX;
+    startY = event.clientY;
+    cancelHold();
+    holdTimer = setTimeout(() => {
+      item.classList.add("tools-open");
+      holdTimer = null;
+    }, 500);
+  });
+  item.addEventListener("pointermove", event => {
+    if (Math.abs(event.clientX - startX) > 12 || Math.abs(event.clientY - startY) > 12) cancelHold();
+  });
+  ["pointerup","pointercancel","pointerleave"].forEach(name => item.addEventListener(name, cancelHold));
+  item.addEventListener("contextmenu", event => {
+    event.preventDefault();
+    item.classList.add("tools-open");
+  });
+  item.addEventListener("click", event => {
+    if (event.target.closest(".message-tools")) return;
+    if (item.classList.contains("tools-open")) {
+      // A normal tap on the selected message closes its action menu.
+      item.classList.remove("tools-open");
+    }
+  });
 }
+
+document.addEventListener("pointerdown", event => {
+  if (event.target.closest(".message")) return;
+  document.querySelectorAll(".message.tools-open").forEach(item => item.classList.remove("tools-open"));
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") document.querySelectorAll(".message.tools-open").forEach(item => item.classList.remove("tools-open"));
+});
 
 function showMessage(data, mine, status = "") {
   if (!data || typeof data.text !== "string") return null;
