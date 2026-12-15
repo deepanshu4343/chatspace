@@ -25,13 +25,13 @@ for (const name of htmlFiles) {
 }
 
 const chatHtml = fs.readFileSync(path.join(root, "chat.html"), "utf8");
-const nav = chatHtml.match(/<nav class="mobile-app-nav"[^>]*>([\\s\\S]*?)<\\/nav>/i)?.[1] || "";
+const nav = chatHtml.match(/<nav class="mobile-app-nav"[^>]*>([\s\S]*?)<\/nav>/i)?.[1] || "";
 const requiredTabs = [
-  /id="mobileNavChats"[^>]*>[\\s\\S]*?<small>Chats<\\/small>/,
-  /id="mobileNavCamera"[^>]*>[\\s\\S]*?<small>Camera<\\/small>/,
-  /id="mobileNavFriends"[^>]*>[\\s\\S]*?<small>Friends<\\/small>/,
-  /<a href="\\/reels">[\\s\\S]*?<small>Reels<\\/small>/,
-  /id="mobileNavProfile"[^>]*>[\\s\\S]*?<small>Profile<\\/small>/
+  /id="mobileNavChats"[^>]*>[\s\S]*?<small>Chats<\/small>/,
+  /id="mobileNavCamera"[^>]*>[\s\S]*?<small>Camera<\/small>/,
+  /id="mobileNavFriends"[^>]*>[\s\S]*?<small>Friends<\/small>/,
+  /<a href="\/reels">[\s\S]*?<small>Reels<\/small>/,
+  /id="mobileNavProfile"[^>]*>[\s\S]*?<small>Profile<\/small>/
 ];
 if (requiredTabs.some(pattern => !pattern.test(nav))) {
   throw new Error("ChatSpace must expose exactly the five required main navigation tabs.");
