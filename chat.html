@@ -410,7 +410,7 @@ header{background:#0d1928eF;backdrop-filter:blur(16px);border-bottom:1px solid #
 
 
 /* One Snapchat-inspired bottom navigation across the whole ChatSpace app */
-.mobile-app-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:1100;width:min(620px,100%);height:72px;padding:7px 12px max(7px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;background:#090909f5;border:1px solid #ffffff20;border-bottom:0;border-radius:20px 20px 0 0;backdrop-filter:blur(20px);box-shadow:0 -8px 35px #0007}
+.mobile-app-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:1100;width:min(620px,100%);height:72px;padding:7px 12px max(7px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;background:#090909f5;border:1px solid #ffffff20;border-bottom:0;border-radius:20px 20px 0 0;backdrop-filter:blur(20px);box-shadow:0 -8px 35px #0007}
 .mobile-app-nav button,.mobile-app-nav a{min-width:0;display:grid;justify-items:center;align-content:center;gap:3px;height:100%;padding:3px;border:0;background:transparent;color:#f7f7f7;text-decoration:none}
 .mobile-app-nav span{font-size:25px;line-height:1.1}
 .mobile-app-nav small{font-size:10px;color:#c9c9c9}
@@ -572,7 +572,7 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
 .mobile-app-nav{
  position:fixed;left:50%;transform:translateX(-50%);bottom:15px;z-index:1100;
  width:min(760px,calc(100% - 44px));height:78px;padding:8px 13px;
- display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;
  background:linear-gradient(110deg,#171a27f7,#101522f7);border:1px solid #ffffff20;
  border-radius:24px;backdrop-filter:blur(24px);
  box-shadow:0 18px 55px #000a,0 0 0 1px #ffffff08,inset 0 1px #ffffff12
@@ -714,6 +714,7 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
     <button type="button" id="mobileNavCamera"><span>◎</span><small>Camera</small></button>
     <button type="button" id="mobileNavFriends"><span>♧</span><small>Friends</small></button>
     <a href="/reels"><span>▶</span><small>Reels</small></a>
+    <a href="/discover" id="mobileNavDiscover"><span>✦</span><small>Discover</small></a>
     <button type="button" id="mobileNavProfile"><span>☺</span><small>Profile</small></button>
   </nav>
 </div>
