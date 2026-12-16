@@ -231,7 +231,7 @@ feed.addEventListener("click",e=>{
  const video=e.target.closest(".reel video");if(video){if(video.paused)video.play().catch(()=>{});else video.pause();}
 });
 feed.addEventListener("touchstart",e=>{feed.dataset.touchY=String(e.touches[0].clientY);},{passive:true});
-feed.addEventListener("touchend",e=>{const start=Number(feed.dataset.touchY||0),delta=e.changedTouches[0].clientY-start;if(Math.abs(delta)<45)return;const cards=[...feed.querySelectorAll(".reel")];const current=cards.findIndex(card=>{const r=card.getBoundingClientRect();return r.top<innerHeight*.5&&r.bottom>innerHeight*.5;});const next=cards[Math.max(0,Math.min(cards.length-1,current+(delta<0?1:-1)))];next?.scrollIntoView({behavior:"smooth",block:"start"});},{passive:true});
+feed.addEventListener("touchend",e=>{if(e.target.closest(".reel-scrubber"))return;const start=Number(feed.dataset.touchY||0),delta=e.changedTouches[0].clientY-start;if(Math.abs(delta)<45)return;const cards=[...feed.querySelectorAll(".reel")];const current=cards.findIndex(card=>{const r=card.getBoundingClientRect();return r.top<innerHeight*.5&&r.bottom>innerHeight*.5;});const next=cards[Math.max(0,Math.min(cards.length-1,current+(delta<0?1:-1)))];next?.scrollIntoView({behavior:"smooth",block:"start"});},{passive:true});
 document.addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;const cards=[...feed.querySelectorAll(".reel")];const current=cards.findIndex(card=>{const r=card.getBoundingClientRect();return r.top<innerHeight*.5&&r.bottom>innerHeight*.5;});cards[Math.max(0,Math.min(cards.length-1,current+(e.key==="ArrowDown"?1:-1))) ]?.scrollIntoView({behavior:"smooth",block:"start"});});
 
 let commentsReelId=null;
