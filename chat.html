@@ -1692,6 +1692,7 @@ async function start() {
 
     const data = await response.json();
     currentUser = data.user;
+    syncPrivateFolderVisibility();
 
     try {
       const directoryResponse = await fetch("/api/auth/users", { credentials: "same-origin" });
