@@ -1192,8 +1192,8 @@ function renderContacts() {
   const query = search.value.trim().toLowerCase();
   let filtered = myContacts.filter(user => String(user.username || "").toLowerCase().includes(query));
   if (contactFilter === "archived") filtered = filtered.filter(user => Number(user.archived) === 1);
-  else filtered = filtered.filter(user => Number(user.archived) !== 1);
-  if (contactFilter === "locked") filtered = filtered.filter(user => Number(user.locked) === 1);
+  else if (contactFilter === "locked") filtered = filtered.filter(user => Number(user.locked) === 1 && Number(user.archived) !== 1);
+  else filtered = filtered.filter(user => Number(user.archived) !== 1 && Number(user.locked) !== 1);
   if (contactFilter === "pinned") filtered = filtered.filter(user => Number(user.pinned) === 1);
   if (contactFilter === "unread") filtered = filtered.filter(user => Number(unread[user.username] || 0) > 0);
   if (!filtered.length) {
