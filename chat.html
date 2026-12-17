@@ -514,6 +514,19 @@ header{background:#202c33;border-bottom:1px solid #26343b;min-height:68px}
 .chat-empty p{font-size:14px;margin:0}
 @media(max-width:650px){aside{max-width:none;width:100%;background:#111b21}.side-header{padding:13px 14px}.contact{padding:12px 13px}.chat-filters{padding-bottom:10px}}
 
+/* Private chat lock modal */
+.chat-pin-overlay{display:none;position:fixed;inset:0;z-index:1500;background:#02040bd9;backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:20px}
+.chat-pin-card{width:min(100%,390px);padding:28px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(155deg,#20243b,#101522 70%);box-shadow:0 28px 90px #000b;text-align:center;color:#fff}
+.chat-pin-icon{width:64px;height:64px;margin:0 auto 16px;border-radius:21px;display:grid;place-items:center;background:#ffe50018;border:1px solid #ffe50055;font-size:29px}
+.chat-pin-card h2{margin:0 0 8px;font-size:23px}
+.chat-pin-card p{margin:0 0 20px;color:#aab2c6;font-size:13px;line-height:1.55}
+#chatPinInput{width:100%;height:52px;border:1px solid #ffffff24;border-radius:14px;background:#090e1a;color:#fff;text-align:center;letter-spacing:8px;font-size:21px;outline:none}
+#chatPinInput:focus{border-color:#ffe500;box-shadow:0 0 0 4px #ffe50018}
+.chat-pin-error{min-height:22px;margin-top:7px;color:#ff8585;font-size:12px}
+.chat-pin-actions{display:flex;gap:10px;margin-top:10px}
+.chat-pin-actions button{flex:1;padding:12px;border-radius:12px;border:1px solid #ffffff20;background:#ffffff0c;color:#e9edfa;font-weight:750}
+#chatPinConfirm{background:#ffe500;color:#191500;border-color:#ffe500}
+ 
 /* CHATSPACE — SNAP-INSPIRED VISUAL OVERHAUL */
 :root{
  --bg:#080a12;--panel:#101522;--sidebar:#0c1120;--border:#252b40;
@@ -667,6 +680,7 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
     <button type="button" class="chat-filter active" data-chat-filter="all">All</button>
     <button type="button" class="chat-filter" data-chat-filter="unread">Unread</button>
     <button type="button" class="chat-filter" data-chat-filter="pinned">Pinned</button>
+    <button type="button" class="chat-filter" data-chat-filter="locked">🔒 Locked</button>
     <button type="button" class="chat-filter" data-chat-filter="archived">Archived</button>
   </div>
   <ul id="contacts">
@@ -887,6 +901,13 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
 
 <a class="reels-corner" id="reelsCorner" href="/reels" aria-label="Open Reels Corner"><span class="reels-icon">▶</span><span>Reels</span></a>
 
+<div class="chat-pin-overlay" id="chatPinModal" role="dialog" aria-modal="true" aria-labelledby="chatPinTitle">
+  <div class="chat-pin-card"><div class="chat-pin-icon">🔒</div><h2 id="chatPinTitle">Lock chat</h2><p id="chatPinNote">Protect this conversation with a PIN.</p>
+    <input id="chatPinInput" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="4–8 digit PIN">
+    <div class="chat-pin-error" id="chatPinError" role="alert"></div>
+    <div class="chat-pin-actions"><button type="button" id="chatPinCancel">Cancel</button><button type="button" id="chatPinConfirm">Continue</button></div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -1172,12 +1193,13 @@ function renderContacts() {
   let filtered = myContacts.filter(user => String(user.username || "").toLowerCase().includes(query));
   if (contactFilter === "archived") filtered = filtered.filter(user => Number(user.archived) === 1);
   else filtered = filtered.filter(user => Number(user.archived) !== 1);
+  if (contactFilter === "locked") filtered = filtered.filter(user => Number(user.locked) === 1);
   if (contactFilter === "pinned") filtered = filtered.filter(user => Number(user.pinned) === 1);
   if (contactFilter === "unread") filtered = filtered.filter(user => Number(unread[user.username] || 0) > 0);
   if (!filtered.length) {
     const empty = document.createElement("li");
     empty.className = "contact"; empty.style.justifyContent = "center"; empty.style.color = "var(--muted)";
-    empty.textContent = query ? "No matching contacts." : contactFilter === "archived" ? "No archived chats yet." : contactFilter === "pinned" ? "No pinned chats yet." : contactFilter === "unread" ? "No unread chats." : "No contacts yet. Tap + New chat to add someone.";
+    empty.textContent = query ? "No matching contacts." : contactFilter === "locked" ? "No locked chats. Lock a chat to keep it private." : contactFilter === "archived" ? "No archived chats yet." : contactFilter === "pinned" ? "No pinned chats yet." : contactFilter === "unread" ? "No unread chats." : "No contacts yet. Tap + New chat to add someone.";
     contacts.appendChild(empty); return;
   }
   filtered.forEach(user => {
@@ -1187,7 +1209,9 @@ function renderContacts() {
     const info = document.createElement("div"); info.className = "contact-info";
     const name = document.createElement("div"); name.className = "contact-name"; name.textContent = user.username + (Number(user.locked) ? "  🔒" : "");
     const status = document.createElement("div"); status.className = "contact-status";
-    status.textContent = lastMessages[user.username] || (onlineList.some(x => String(x.id) === String(user.id)) ? "Online" : "Tap to open chat");
+    status.textContent = Number(user.locked) && !unlockedChats.has(String(user.id))
+      ? "🔒 Locked chat · messages hidden"
+      : (lastMessages[user.username] || (onlineList.some(x => String(x.id) === String(user.id)) ? "Online" : "Tap to open chat"));
     info.append(name,status); li.append(avatar,info);
     if (unread[user.username] > 0) { const badge=document.createElement("span");badge.className="unread";badge.textContent=unread[user.username]>99?"99+":unread[user.username];li.appendChild(badge); }
     const actions=document.createElement("div");actions.className="contact-actions";
@@ -1216,21 +1240,34 @@ async function updateContact(id,changes) {
   } catch(error){showToast(error.message);}
 }
 
+async function requestChatPin(mode, username) {
+  const overlay=$("chatPinModal"),title=$("chatPinTitle"),note=$("chatPinNote"),pinInput=$("chatPinInput"),confirm=$("chatPinConfirm"),error=$("chatPinError");
+  title.textContent=mode==="create"?"Lock chat":"Unlock chat";
+  note.textContent=mode==="create"?"Create a private 4–8 digit PIN for @"+username+". You will need it to open this chat.":"Enter your PIN to open @"+username+"'s locked chat.";
+  confirm.textContent=mode==="create"?"Continue":"Unlock";pinInput.value="";error.textContent="";overlay.style.display="flex";pinInput.focus();
+  return new Promise(resolve=>{
+    let stage=mode==="create"?1:2,first="";
+    const finish=value=>{overlay.style.display="none";confirm.removeEventListener("click",submit);$("chatPinCancel").removeEventListener("click",cancel);overlay.removeEventListener("click",outside);pinInput.removeEventListener("keydown",key);resolve(value);};
+    const cancel=()=>finish(null),outside=e=>{if(e.target===overlay)cancel();},key=e=>{if(e.key==="Escape")cancel();if(e.key==="Enter")submit();};
+    const submit=()=>{
+      const value=pinInput.value.trim();
+      if(!/^\d{4,8}$/.test(value)){error.textContent="Enter a 4–8 digit PIN.";return;}
+      if(stage===1){first=value;stage=2;title.textContent="Confirm your PIN";note.textContent="Enter the same PIN again to finish locking @"+username+".";confirm.textContent="Lock chat";pinInput.value="";error.textContent="";pinInput.focus();return;}
+      if(stage===2&&mode==="create"&&value!==first){error.textContent="PINs do not match. Try again.";pinInput.value="";pinInput.focus();return;}
+      finish(mode==="create"?first:value);
+    };
+    confirm.addEventListener("click",submit);$("chatPinCancel").addEventListener("click",cancel);overlay.addEventListener("click",outside);pinInput.addEventListener("keydown",key);
+  });
+}
 async function toggleChatLock(contact) {
   if(Number(contact.locked)){
-    const pin=prompt("Enter your chat PIN to unlock:");if(pin===null)return;
-    try{
-      const response=await fetch("/api/chat/unlock",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not unlock chat.");
-      await updateContact(contact.id,{locked:false});showToast("Chat unlocked.");
-    }catch(error){showToast(error.message);}return;
+    const pin=await requestChatPin("unlock",contact.username);if(pin===null)return;
+    try{const response=await fetch("/api/chat/unlock",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});const data=await response.json();if(!response.ok)throw Error(data.error||"Could not unlock chat.");await updateContact(contact.id,{locked:false});showToast("Chat unlocked.");}
+    catch(error){showToast(error.message);}return;
   }
-  const pin=prompt("Create a 4–8 digit PIN for this chat:");if(pin===null)return;
-  try{
-    const response=await fetch("/api/chat/lock-pin",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not lock chat.");
-    await loadMyContacts();showToast("Chat locked.");
-  }catch(error){showToast(error.message);}
+  const pin=await requestChatPin("create",contact.username);if(pin===null)return;
+  try{const response=await fetch("/api/chat/lock-pin",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});const data=await response.json();if(!response.ok)throw Error(data.error||"Could not lock chat.");if(selectedUsername===contact.username){selectedUsername="__none__";app.classList.remove("chat-open");clearMessages();showEmpty("Your private chat is locked.");}await loadMyContacts();showToast("Chat locked. Messages are hidden from your chat list.");}
+  catch(error){showToast(error.message);}
 }
 
 function renderFriendsDirectory(){
@@ -1318,13 +1355,9 @@ async function openPrivateChat(username) {
   const contact=myContacts.find(item=>item.username===username);
   if(!contact){showToast("Add this person to your contacts first.");return;}
   if(Number(contact.locked)&&!unlockedChats.has(String(contact.id))){
-    const pin=prompt("This chat is locked. Enter your PIN:");if(pin===null)return;
-    try{
-      const response=await fetch("/api/chat/unlock",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||"Incorrect PIN.");
-      unlockedChats.add(String(contact.id));
-      socket?.emit("unlock private chat",{username,pin});
-    }catch(error){showToast(error.message);return;}
+    const pin=await requestChatPin("unlock",username);if(pin===null)return;
+    try{const response=await fetch("/api/chat/unlock",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:contact.id,pin})});const data=await response.json();if(!response.ok)throw Error(data.error||"Incorrect PIN.");unlockedChats.add(String(contact.id));socket?.emit("unlock private chat",{username,pin});renderContacts();}
+    catch(error){showToast(error.message);return;}
   }
   if (!socket?.connected) {
     showToast("Connecting. Please wait...");
