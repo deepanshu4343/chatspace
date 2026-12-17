@@ -515,6 +515,7 @@ header{background:#202c33;border-bottom:1px solid #26343b;min-height:68px}
 @media(max-width:650px){aside{max-width:none;width:100%;background:#111b21}.side-header{padding:13px 14px}.contact{padding:12px 13px}.chat-filters{padding-bottom:10px}}
 
 /* Private chat lock modal */
+ .secret-code-setting{margin-left:auto;color:#ffe500!important;border-color:#ffe50044!important;background:#ffe5000d!important}
 .chat-pin-overlay{display:none;position:fixed;inset:0;z-index:1500;background:#02040bd9;backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:20px}
 .chat-pin-card{width:min(100%,390px);padding:28px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(155deg,#20243b,#101522 70%);box-shadow:0 28px 90px #000b;text-align:center;color:#fff}
 .chat-pin-icon{width:64px;height:64px;margin:0 auto 16px;border-radius:21px;display:grid;place-items:center;background:#ffe50018;border:1px solid #ffe50055;font-size:29px}
@@ -672,7 +673,7 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
 
   <div class="search-wrap">
     <input class="search" id="search"
-      placeholder="Search or start a new chat" autocomplete="off">
+      placeholder="Search chats or enter secret code" autocomplete="off">
   </div>
 
   <div class="contact-heading">YOUR MESSAGES</div>
@@ -680,8 +681,8 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
     <button type="button" class="chat-filter active" data-chat-filter="all">All</button>
     <button type="button" class="chat-filter" data-chat-filter="unread">Unread</button>
     <button type="button" class="chat-filter" data-chat-filter="pinned">Pinned</button>
-    <button type="button" class="chat-filter" data-chat-filter="locked">🔒 Locked</button>
     <button type="button" class="chat-filter" data-chat-filter="archived">Archived</button>
+    <button type="button" class="chat-filter secret-code-setting" id="secretCodeSetting">⚙ Secret code</button>
   </div>
   <ul id="contacts">
     <li class="contact">Loading contacts...</li>
@@ -931,6 +932,39 @@ let lastMessages = {};
 let myContacts = [];
 let contactFilter = "all";
 let unlockedChats = new Set();
+let secretChatsRevealed = false;
+let secretCodeCheckToken = 0;
+function secretCodeKey(){return "chatspace:locked-secret-hash:"+(currentUser?.username||"account");}
+async function secretHash(value){
+  const bytes=new TextEncoder().encode(value.normalize("NFC"));
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function setLockedSecretCode(){
+  const first=prompt("Choose a secret code or emoji to reveal your hidden locked chats. It will be saved on this device.");
+  if(first===null)return;
+  const code=first.trim();if(!code||code.length>32){showToast("Use 1–32 characters.");return;}
+  const again=prompt("Type your secret code or emoji again to confirm:");
+  if(again===null)return;
+  if(code!==again.trim()){showToast("The codes did not match.");return;}
+  try{localStorage.setItem(secretCodeKey(),await secretHash(code));secretChatsRevealed=false;search.value="";contactFilter="all";renderContacts();showToast("Secret code saved. Locked chats are hidden.");}
+  catch{showToast("Could not save the secret code in this browser.");}
+}
+async function checkLockedSecretCode(value){
+  const token=++secretCodeCheckToken;
+  if(!value){secretChatsRevealed=false;contactFilter="all";renderContacts();return;}
+  let expected="";try{expected=localStorage.getItem(secretCodeKey())||"";}catch{}
+  if(!expected){secretChatsRevealed=false;return;}
+  try{
+    const matched=(await secretHash(value))===expected;
+    if(token!==secretCodeCheckToken)return;
+    secretChatsRevealed=matched;
+    contactFilter=matched?"locked":"all";
+    document.querySelectorAll("[data-chat-filter]").forEach(b=>b.classList.toggle("active",b.dataset.chatFilter===contactFilter));
+    renderContacts();
+    if(matched)showToast("Hidden chats revealed. Their PINs are still required to open them.");
+  }catch{secretChatsRevealed=false;}
+}
 let typingTimer = null;
 let toastTimer = null;
 let generalHistory = [];
@@ -1191,7 +1225,8 @@ function renderContacts() {
   contacts.replaceChildren();
   const query = search.value.trim().toLowerCase();
   let filtered = myContacts.filter(user => String(user.username || "").toLowerCase().includes(query));
-  if (contactFilter === "archived") filtered = filtered.filter(user => Number(user.archived) === 1);
+  if(contactFilter==="locked"&&!secretChatsRevealed){filtered=[];}
+  else if (contactFilter === "archived") filtered = filtered.filter(user => Number(user.archived) === 1);
   else if (contactFilter === "locked") filtered = filtered.filter(user => Number(user.locked) === 1 && Number(user.archived) !== 1);
   else filtered = filtered.filter(user => Number(user.archived) !== 1 && Number(user.locked) !== 1);
   if (contactFilter === "pinned") filtered = filtered.filter(user => Number(user.pinned) === 1);
@@ -1199,7 +1234,7 @@ function renderContacts() {
   if (!filtered.length) {
     const empty = document.createElement("li");
     empty.className = "contact"; empty.style.justifyContent = "center"; empty.style.color = "var(--muted)";
-    empty.textContent = query ? "No matching contacts." : contactFilter === "locked" ? "No locked chats. Lock a chat to keep it private." : contactFilter === "archived" ? "No archived chats yet." : contactFilter === "pinned" ? "No pinned chats yet." : contactFilter === "unread" ? "No unread chats." : "No contacts yet. Tap + New chat to add someone.";
+    empty.textContent = contactFilter === "locked" ? "No hidden locked chats." : query ? "No matching contacts." : contactFilter === "archived" ? "No archived chats yet." : contactFilter === "pinned" ? "No pinned chats yet." : contactFilter === "unread" ? "No unread chats." : "No contacts yet. Tap + New chat to add someone.";
     contacts.appendChild(empty); return;
   }
   filtered.forEach(user => {
@@ -1340,7 +1375,8 @@ document.querySelectorAll("[data-chat-filter]").forEach(button=>button.addEventL
   renderContacts();
 }));
 
-search.addEventListener("input", renderContacts);
+search.addEventListener("input",()=>{checkLockedSecretCode(search.value.trim());if(!search.value.trim())renderContacts();else if(!secretChatsRevealed)renderContacts();});
+$("secretCodeSetting")?.addEventListener("click",setLockedSecretCode);
 
 function markConversationRead(username, upToId) {
   if (!username || !upToId || !socket?.connected) return;
