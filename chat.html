@@ -1362,7 +1362,7 @@ $("closeFriendsDirectory")?.addEventListener("click",closeFriendsDirectory);
 $("friendsSearch")?.addEventListener("input",()=>{clearTimeout(friendsSearchTimer);friendsSearchTimer=setTimeout(searchFriendsDirectory,180);});
 $("friendsDirectory")?.addEventListener("click",event=>{if(event.target===$("friendsDirectory"))closeFriendsDirectory();});
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeFriendsDirectory();});
-document.querySelectorAll("[data-chat-filter]").forEach(button=>button.addEventListener("click",()=>{
+document.querySelectorAll(".chat-filters [data-chat-filter]").forEach(button=>button.addEventListener("click",()=>{
   contactFilter=button.dataset.chatFilter;secretChatsRevealed=false;search.value="";
   document.querySelectorAll("[data-chat-filter]").forEach(item=>item.classList.toggle("active",item===button));
   document.querySelector(".locked-chats-entry")?.classList.toggle("active",contactFilter==="locked");renderContacts();syncPrivateFolderVisibility();
