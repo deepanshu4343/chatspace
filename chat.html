@@ -520,6 +520,12 @@ header{background:#202c33;border-bottom:1px solid #26343b;min-height:68px}
 .locked-chats-entry-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#ffe50018;color:#ffe500;font-size:21px;flex:0 0 auto}
 .locked-chats-entry-label{font-size:14px;font-weight:600;flex:1}
 .locked-chats-entry-arrow{font-size:27px;line-height:1;color:#8696a0}
+.locked-chats-entry[hidden]{display:none}.settings-hint{color:var(--muted);font-size:12px;line-height:1.5;margin:9px 0 0}
+.bulk-lock-toolbar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#171d30;border-bottom:1px solid #ffffff12}
+.bulk-lock-toolbar[hidden]{display:none}.bulk-lock-toolbar span{flex:1;font-size:12px;color:#b9c2d6}
+.bulk-lock-toolbar button{border:1px solid #ffffff20;border-radius:9px;padding:7px 10px;background:#252d45;color:#fff;font-size:12px}
+.bulk-lock-toolbar #bulkLockButton{background:#ffe500;color:#171500;border-color:#ffe500;font-weight:800}.contact-select{width:19px;height:19px;accent-color:#ffe500;flex:0 0 auto}
+
 
 .chat-pin-overlay{display:none;position:fixed;inset:0;z-index:1500;background:#02040bd9;backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:20px}
 .chat-pin-card{width:min(100%,390px);padding:28px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(155deg,#20243b,#101522 70%);box-shadow:0 28px 90px #000b;text-align:center;color:#fff}
@@ -693,7 +699,9 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
     <button type="button" class="chat-filter" data-chat-filter="unread">Unread</button>
     <button type="button" class="chat-filter" data-chat-filter="pinned">Pinned</button>
     <button type="button" class="chat-filter" data-chat-filter="archived">Archived</button>
+    <button type="button" class="chat-filter" id="selectChatsButton">Select</button>
   </div>
+  <div class="bulk-lock-toolbar" id="bulkLockToolbar" hidden><span id="bulkLockCount">0 selected</span><button type="button" id="bulkLockButton">🔒 Lock selected</button><button type="button" id="cancelBulkLock">Cancel</button></div>
   <ul id="contacts">
     <li class="contact">Loading contacts...</li>
   </ul>
@@ -829,11 +837,11 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
     </div>
 
     <div class="settings-section">
-      <h3>🛡️ Privacy</h3>
-      <div class="settings-toggle">
-        <span>Show message notification previews</span>
-        <input type="checkbox" id="previewToggle" checked>
-      </div>
+      <h3>🛡️ Privacy & Locked chats</h3>
+      <div class="settings-toggle"><span>Show message notification previews</span><input type="checkbox" id="previewToggle" checked></div>
+      <div class="settings-toggle"><span>Hide Locked chats folder</span><input type="checkbox" id="hideLockedFolderToggle"></div>
+      <button class="settings-action" id="secretCodeButton" type="button">Set secret code</button>
+      <p class="settings-hint">The secret code only reveals the folder. Each conversation still needs its own PIN.</p>
     </div>
   </div>
 </div>
@@ -942,6 +950,14 @@ let lastMessages = {};
 let myContacts = [];
 let contactFilter = "all";
 let unlockedChats = new Set();
+let secretChatsRevealed=false,secretCodeCheckToken=0,bulkLockMode=false;
+const selectedLockContacts=new Set();
+function privateChatKey(suffix){return "chatspace:private-chats:"+suffix+":"+(currentUser?.username||"account");}
+async function privateSecretHash(value){const bytes=new TextEncoder().encode(value.normalize("NFC"));const digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");}
+function syncPrivateFolderVisibility(){const row=document.querySelector(".locked-chats-entry");if(!row)return;const hidden=localStorage.getItem(privateChatKey("hide-folder"))==="on";row.hidden=hidden&&!secretChatsRevealed;const button=$("secretCodeButton");if(button)button.textContent=localStorage.getItem(privateChatKey("secret-hash"))?"Change secret code":"Set secret code";const toggle=$("hideLockedFolderToggle");if(toggle)toggle.checked=hidden;}
+async function setPrivateSecretCode(){const first=prompt("Create a secret password or emoji to reveal your hidden Locked chats folder.");if(first===null)return;const code=first.trim();if(!code||code.length>64){showToast("Use 1–64 characters.");return;}const again=prompt("Enter your secret code again to confirm.");if(again===null)return;if(code!==again.trim()){showToast("The codes did not match.");return;}try{localStorage.setItem(privateChatKey("secret-hash"),await privateSecretHash(code));secretChatsRevealed=false;search.value="";contactFilter="all";syncPrivateFolderVisibility();renderContacts();showToast("Secret code saved. Chat PINs remain separate.");}catch{showToast("Could not save your secret code.");}}
+async function checkPrivateSecretCode(value){const token=++secretCodeCheckToken;if(!value){secretChatsRevealed=false;syncPrivateFolderVisibility();renderContacts();return;}let expected="";try{expected=localStorage.getItem(privateChatKey("secret-hash"))||"";}catch{}if(!expected){secretChatsRevealed=false;return;}try{const matched=(await privateSecretHash(value))===expected;if(token!==secretCodeCheckToken)return;secretChatsRevealed=matched;syncPrivateFolderVisibility();if(matched){showToast("Folder revealed. Chat PINs are still required.");renderContacts();}}catch{secretChatsRevealed=false;}}
+function setBulkLockMode(enabled){bulkLockMode=enabled;selectedLockContacts.clear();$("bulkLockToolbar").hidden=!enabled;$("selectChatsButton").textContent=enabled?"Selecting…":"Select";$("bulkLockCount").textContent="0 selected";renderContacts();}
 let typingTimer = null;
 let toastTimer = null;
 let generalHistory = [];
@@ -1200,7 +1216,7 @@ function showMessage(data, mine, status = "") {
 
 function renderContacts() {
   contacts.replaceChildren();
-  const query = search.value.trim().toLowerCase();
+  const query = secretChatsRevealed ? "" : search.value.trim().toLowerCase();
   let filtered = myContacts.filter(user => String(user.username || "").toLowerCase().includes(query));
   if (contactFilter === "archived") filtered = filtered.filter(user => Number(user.archived) === 1);
   else if (contactFilter === "locked") filtered = filtered.filter(user => Number(user.locked) === 1 && Number(user.archived) !== 1);
@@ -1216,6 +1232,7 @@ function renderContacts() {
   filtered.forEach(user => {
     const li = document.createElement("li"); li.className = "contact";
     if (selectedUsername === user.username) li.classList.add("active");
+    if(bulkLockMode){const check=document.createElement("input");check.type="checkbox";check.className="contact-select";check.checked=selectedLockContacts.has(String(user.id));check.setAttribute("aria-label","Select "+user.username);check.addEventListener("click",e=>e.stopPropagation());check.addEventListener("change",()=>{if(check.checked)selectedLockContacts.add(String(user.id));else selectedLockContacts.delete(String(user.id));$("bulkLockCount").textContent=selectedLockContacts.size+" selected";});li.appendChild(check);}
     const avatar = document.createElement("div"); avatar.className = "avatar"; avatar.textContent = avatarLetter(user.username);
     const info = document.createElement("div"); info.className = "contact-info";
     const name = document.createElement("div"); name.className = "contact-name"; name.textContent = user.username + (Number(user.locked) ? "  🔒" : "");
@@ -1230,7 +1247,7 @@ function renderContacts() {
     addAction(Number(user.archived)?"↩":"▱",Number(user.archived)?"Unarchive chat":"Archive chat",item=>updateContact(item.id,{archived:!Number(item.archived)}));
     addAction(Number(user.locked)?"🔒":"🔓",Number(user.locked)?"Unlock chat":"Lock chat",item=>toggleChatLock(item));
     addAction(Number(user.pinned)?"★":"☆",Number(user.pinned)?"Unpin chat":"Pin chat",item=>updateContact(item.id,{pinned:!Number(item.pinned)}));
-    li.appendChild(actions);li.addEventListener("click",()=>openPrivateChat(user.username));contacts.appendChild(li);
+    li.appendChild(actions);li.addEventListener("click",()=>{if(bulkLockMode){const check=li.querySelector(".contact-select");if(check){check.checked=!check.checked;check.dispatchEvent(new Event("change"));}}else openPrivateChat(user.username);});contacts.appendChild(li);
   });
 }
 
@@ -1346,13 +1363,18 @@ $("friendsSearch")?.addEventListener("input",()=>{clearTimeout(friendsSearchTime
 $("friendsDirectory")?.addEventListener("click",event=>{if(event.target===$("friendsDirectory"))closeFriendsDirectory();});
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeFriendsDirectory();});
 document.querySelectorAll("[data-chat-filter]").forEach(button=>button.addEventListener("click",()=>{
-  contactFilter=button.dataset.chatFilter;
-  search.value="";
+  contactFilter=button.dataset.chatFilter;secretChatsRevealed=false;search.value="";
   document.querySelectorAll("[data-chat-filter]").forEach(item=>item.classList.toggle("active",item===button));
-  renderContacts();
+  document.querySelector(".locked-chats-entry")?.classList.toggle("active",contactFilter==="locked");renderContacts();syncPrivateFolderVisibility();
 }));
-
-search.addEventListener("input",renderContacts);
+document.querySelector(".locked-chats-entry")?.addEventListener("click",()=>{contactFilter="locked";search.value="";document.querySelectorAll("[data-chat-filter]").forEach(x=>x.classList.remove("active"));document.querySelector(".locked-chats-entry")?.classList.add("active");renderContacts();});
+search.addEventListener("input",()=>{const value=search.value.trim();if(value){checkPrivateSecretCode(value);if(!secretChatsRevealed)renderContacts();}else{secretChatsRevealed=false;contactFilter="all";renderContacts();syncPrivateFolderVisibility();}});
+$("secretCodeButton")?.addEventListener("click",setPrivateSecretCode);
+$("hideLockedFolderToggle")?.addEventListener("change",()=>{localStorage.setItem(privateChatKey("hide-folder"),$("hideLockedFolderToggle").checked?"on":"off");syncPrivateFolderVisibility();showToast($("hideLockedFolderToggle").checked?"Folder hidden. Enter your secret code in search to reveal it.":"Locked chats folder is visible.");});
+$("selectChatsButton")?.addEventListener("click",()=>setBulkLockMode(!bulkLockMode));
+$("cancelBulkLock")?.addEventListener("click",()=>setBulkLockMode(false));
+$("bulkLockButton")?.addEventListener("click",async()=>{const targets=myContacts.filter(x=>selectedLockContacts.has(String(x.id))&&!Number(x.locked));if(!targets.length){showToast("Select at least one unlocked chat.");return;}const pin=await requestChatPin("create","selected chats");if(pin===null)return;let done=0;for(const item of targets){try{const response=await fetch("/api/chat/lock-pin",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:item.id,pin})});if(response.ok)done++;}catch{}}await loadMyContacts();setBulkLockMode(false);showToast(done+" chat"+(done===1?"":"s")+" locked with the same PIN.");});
+syncPrivateFolderVisibility();
 
 function markConversationRead(username, upToId) {
   if (!username || !upToId || !socket?.connected) return;
