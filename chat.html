@@ -1223,7 +1223,7 @@ function showMessage(data, mine, status = "") {
 
 function renderContacts() {
   contacts.replaceChildren();
-  const query = search.value.trim().toLowerCase();
+  const query = secretChatsRevealed ? "" : search.value.trim().toLowerCase();
   let filtered = myContacts.filter(user => String(user.username || "").toLowerCase().includes(query));
   if(contactFilter==="locked"&&!secretChatsRevealed){filtered=[];}
   else if (contactFilter === "archived") filtered = filtered.filter(user => Number(user.archived) === 1);
