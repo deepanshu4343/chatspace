@@ -515,7 +515,12 @@ header{background:#202c33;border-bottom:1px solid #26343b;min-height:68px}
 @media(max-width:650px){aside{max-width:none;width:100%;background:#111b21}.side-header{padding:13px 14px}.contact{padding:12px 13px}.chat-filters{padding-bottom:10px}}
 
 /* Private chat lock modal */
- .locked-chat-filter{color:#ffe500!important;border-color:#ffe50044!important;background:#ffe5000d!important;white-space:nowrap}
+.locked-chats-entry{width:100%;display:flex;align-items:center;gap:14px;padding:13px 18px;border:0;border-bottom:1px solid #ffffff10;background:transparent;color:#e9edef;text-align:left;cursor:pointer;transition:background .16s}
+.locked-chats-entry:hover,.locked-chats-entry.active{background:#ffffff0b}
+.locked-chats-entry-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#ffe50018;color:#ffe500;font-size:21px;flex:0 0 auto}
+.locked-chats-entry-label{font-size:14px;font-weight:600;flex:1}
+.locked-chats-entry-arrow{font-size:27px;line-height:1;color:#8696a0}
+
 .chat-pin-overlay{display:none;position:fixed;inset:0;z-index:1500;background:#02040bd9;backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:20px}
 .chat-pin-card{width:min(100%,390px);padding:28px;border:1px solid #ffffff20;border-radius:26px;background:linear-gradient(155deg,#20243b,#101522 70%);box-shadow:0 28px 90px #000b;text-align:center;color:#fff}
 .chat-pin-icon{width:64px;height:64px;margin:0 auto 16px;border-radius:21px;display:grid;place-items:center;background:#ffe50018;border:1px solid #ffe50055;font-size:29px}
@@ -676,13 +681,18 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
       placeholder="Search chats" autocomplete="off">
   </div>
 
+  <button type="button" class="locked-chats-entry" data-chat-filter="locked">
+    <span class="locked-chats-entry-icon">🔐</span>
+    <span class="locked-chats-entry-label">Locked chats</span>
+    <span class="locked-chats-entry-arrow">›</span>
+  </button>
+
   <div class="contact-heading">YOUR MESSAGES</div>
   <div class="chat-filters">
     <button type="button" class="chat-filter active" data-chat-filter="all">All</button>
     <button type="button" class="chat-filter" data-chat-filter="unread">Unread</button>
     <button type="button" class="chat-filter" data-chat-filter="pinned">Pinned</button>
     <button type="button" class="chat-filter" data-chat-filter="archived">Archived</button>
-    <button type="button" class="chat-filter locked-chat-filter" data-chat-filter="locked">🔐 Locked Chats</button>
   </div>
   <ul id="contacts">
     <li class="contact">Loading contacts...</li>
