@@ -520,7 +520,27 @@ header{background:#202c33;border-bottom:1px solid #26343b;min-height:68px}
 .locked-chats-entry-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:#ffe50018;color:#ffe500;font-size:21px;flex:0 0 auto}
 .locked-chats-entry-label{font-size:14px;font-weight:600;flex:1}
 .locked-chats-entry-arrow{font-size:27px;line-height:1;color:#8696a0}
-.locked-chats-entry[hidden]{display:none}.settings-hint{color:var(--muted);font-size:12px;line-height:1.5;margin:9px 0 0}
+.locked-chats-entry[hidden]{display:none}
+.locked-folder-toolbar{position:relative;display:flex;align-items:center;justify-content:space-between;padding:13px 16px;background:#111b21;border-bottom:1px solid #ffffff14}
+.locked-folder-toolbar[hidden]{display:none}.locked-folder-toolbar strong{font-size:15px;color:var(--text)}.locked-folder-toolbar small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.locked-folder-toolbar>button{width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:var(--text);font-size:25px}
+.locked-folder-toolbar>button:hover{background:#ffffff12}
+.locked-folder-menu{position:absolute;right:12px;top:54px;z-index:40;min-width:190px;padding:6px;border:1px solid var(--border);border-radius:12px;background:var(--panel);box-shadow:0 12px 35px #0008}
+.locked-folder-menu[hidden]{display:none}.locked-folder-menu button{width:100%;padding:12px;border:0;border-radius:8px;text-align:left;background:transparent;color:var(--text)}
+.locked-folder-menu button:hover{background:#ffffff12}
+.locked-settings-overlay{display:none;position:fixed;inset:0;z-index:1600;background:#02040bdc;backdrop-filter:blur(10px);align-items:center;justify-content:center;padding:16px}
+.locked-settings-card{width:min(100%,460px);max-height:85dvh;overflow:auto;border:1px solid #ffffff20;border-radius:20px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #000b}
+.locked-settings-card>header{display:flex;align-items:center;justify-content:space-between;padding:20px;border-bottom:1px solid var(--border)}
+.locked-settings-card h2{margin:0;font-size:20px}.locked-settings-card header p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.locked-settings-card header button{border:0;background:transparent;color:var(--text);font-size:27px}
+.locked-settings-section{padding:17px 20px;border-bottom:1px solid var(--border)}.locked-settings-section h3{font-size:13px;margin:0 0 12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.locked-choice{display:flex;gap:12px;align-items:center;padding:12px 0;cursor:pointer}.locked-choice input{accent-color:var(--accent)}
+.locked-choice b,.locked-choice small{display:block}.locked-choice b{font-size:14px}.locked-choice small{font-size:11px;color:var(--muted);margin-top:3px}
+.locked-settings-secondary{margin-top:8px;padding:10px 13px;border:1px solid var(--border);border-radius:10px;background:transparent;color:var(--text);font-size:12px}
+.locked-settings-chat{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.locked-settings-chat:last-child{border-bottom:0}.locked-settings-chat>div{flex:1;min-width:0}.locked-settings-chat b{display:block;font-size:13px}.locked-settings-chat small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.locked-settings-chat button{border:1px solid var(--border);border-radius:9px;padding:7px 10px;background:transparent;color:var(--text);font-size:11px}
+.settings-hint{color:var(--muted);font-size:12px;line-height:1.5;margin:9px 0 0}
 .bulk-lock-toolbar{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#171d30;border-bottom:1px solid #ffffff12}
 .bulk-lock-toolbar[hidden]{display:none}.bulk-lock-toolbar span{flex:1;font-size:12px;color:#b9c2d6}
 .bulk-lock-toolbar button{border:1px solid #ffffff20;border-radius:9px;padding:7px 10px;background:#252d45;color:#fff;font-size:12px}
@@ -702,6 +722,11 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
     <button type="button" class="chat-filter" id="selectChatsButton">Select</button>
   </div>
   <div class="bulk-lock-toolbar" id="bulkLockToolbar" hidden><span id="bulkLockCount">0 selected</span><button type="button" id="bulkLockButton">🔒 Lock selected</button><button type="button" id="cancelBulkLock">Cancel</button></div>
+  <div class="locked-folder-toolbar" id="lockedFolderToolbar" hidden>
+    <div><strong>🔐 Locked chats</strong><small id="lockedFolderCount">Your private conversations</small></div>
+    <button type="button" id="lockedFolderMore" aria-label="Locked chats settings" title="More options">⋮</button>
+    <div class="locked-folder-menu" id="lockedFolderMenu" hidden><button type="button" id="openLockedSettings">Chat lock settings</button></div>
+  </div>
   <ul id="contacts">
     <li class="contact">Loading contacts...</li>
   </ul>
@@ -920,6 +945,17 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
 
 <a class="reels-corner" id="reelsCorner" href="/reels" aria-label="Open Reels Corner"><span class="reels-icon">▶</span><span>Reels</span></a>
 
+<div class="locked-settings-overlay" id="lockedSettingsOverlay" role="dialog" aria-modal="true" aria-labelledby="lockedSettingsTitle">
+ <section class="locked-settings-card">
+  <header><div><h2 id="lockedSettingsTitle">Chat lock settings</h2><p>Manage how your private folder opens.</p></div><button type="button" id="closeLockedSettings" aria-label="Close">×</button></header>
+  <div class="locked-settings-section"><h3>Open Locked chats with</h3>
+   <label class="locked-choice"><input type="radio" name="lockedOpenMethod" value="secret"> <span><b>Secret code</b><small>Reveal the folder by entering your code in search.</small></span></label>
+   <label class="locked-choice"><input type="radio" name="lockedOpenMethod" value="password"> <span><b>Password</b><small>Use a password you have created to reveal the folder.</small></span></label>
+   <button type="button" class="locked-settings-secondary" id="changeLockedCredential">Set or change code / password</button>
+  </div>
+  <div class="locked-settings-section"><h3>Conversations</h3><div id="lockedSettingsChats" class="locked-settings-chats"></div></div>
+ </section>
+</div>
 <div class="chat-pin-overlay" id="chatPinModal" role="dialog" aria-modal="true" aria-labelledby="chatPinTitle">
   <div class="chat-pin-card"><div class="chat-pin-icon">🔒</div><h2 id="chatPinTitle">Lock chat</h2><p id="chatPinNote">Protect this conversation with a PIN.</p>
     <input id="chatPinInput" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="4–8 digit PIN">
@@ -954,7 +990,7 @@ let secretChatsRevealed=false,secretCodeCheckToken=0,bulkLockMode=false;
 const selectedLockContacts=new Set();
 function privateChatKey(suffix){return "chatspace:private-chats:"+suffix+":"+(currentUser?.username||"account");}
 async function privateSecretHash(value){const bytes=new TextEncoder().encode(value.normalize("NFC"));const digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");}
-function syncPrivateFolderVisibility(){const row=document.querySelector(".locked-chats-entry");if(!row)return;const hasLockedChats=myContacts.some(item=>Number(item.locked)===1&&Number(item.archived)!==1);const hidden=localStorage.getItem(privateChatKey("hide-folder"))==="on";row.hidden=!hasLockedChats||(hidden&&!secretChatsRevealed);const button=$("secretCodeButton");if(button)button.textContent=localStorage.getItem(privateChatKey("secret-hash"))?"Change secret code":"Set secret code";const toggle=$("hideLockedFolderToggle");if(toggle)toggle.checked=hidden;}
+function syncPrivateFolderVisibility(){const row=document.querySelector(".locked-chats-entry");if(!row)return;const hasLockedChats=myContacts.some(item=>Number(item.locked)===1&&Number(item.archived)!==1);const hidden=localStorage.getItem(privateChatKey("hide-folder"))==="on";row.hidden=!hasLockedChats||(hidden&&!secretChatsRevealed);const toolbar=$("lockedFolderToolbar");if(toolbar)toolbar.hidden=contactFilter!=="locked";const count=$("lockedFolderCount");if(count)count.textContent=myContacts.filter(item=>Number(item.locked)===1&&Number(item.archived)!==1).length+" protected conversations";const button=$("secretCodeButton");if(button)button.textContent=localStorage.getItem(privateChatKey("secret-hash"))?"Change secret code":"Set secret code";const toggle=$("hideLockedFolderToggle");if(toggle)toggle.checked=hidden;}
 async function setPrivateSecretCode(){const first=prompt("Create a secret password or emoji to reveal your hidden Locked chats folder.");if(first===null)return;const code=first.trim();if(!code||code.length>64){showToast("Use 1–64 characters.");return;}const again=prompt("Enter your secret code again to confirm.");if(again===null)return;if(code!==again.trim()){showToast("The codes did not match.");return;}try{localStorage.setItem(privateChatKey("secret-hash"),await privateSecretHash(code));secretChatsRevealed=false;search.value="";contactFilter="all";syncPrivateFolderVisibility();renderContacts();showToast("Secret code saved. Chat PINs remain separate.");}catch{showToast("Could not save your secret code.");}}
 async function checkPrivateSecretCode(value){const token=++secretCodeCheckToken;if(!value){secretChatsRevealed=false;syncPrivateFolderVisibility();renderContacts();return;}let expected="";try{expected=localStorage.getItem(privateChatKey("secret-hash"))||"";}catch{}if(!expected){secretChatsRevealed=false;return;}try{const matched=(await privateSecretHash(value))===expected;if(token!==secretCodeCheckToken)return;secretChatsRevealed=matched;syncPrivateFolderVisibility();if(matched){showToast("Folder revealed. Chat PINs are still required.");renderContacts();}}catch{secretChatsRevealed=false;}}
 function setBulkLockMode(enabled){bulkLockMode=enabled;selectedLockContacts.clear();$("bulkLockToolbar").hidden=!enabled;$("selectChatsButton").textContent=enabled?"Selecting…":"Select";$("bulkLockCount").textContent="0 selected";renderContacts();}
@@ -1376,6 +1412,16 @@ $("selectChatsButton")?.addEventListener("click",()=>setBulkLockMode(!bulkLockMo
 $("cancelBulkLock")?.addEventListener("click",()=>setBulkLockMode(false));
 $("bulkLockButton")?.addEventListener("click",async()=>{const targets=myContacts.filter(x=>selectedLockContacts.has(String(x.id))&&!Number(x.locked));if(!targets.length){showToast("Select at least one unlocked chat.");return;}const pin=await requestChatPin("create","selected chats");if(pin===null)return;let done=0;for(const item of targets){try{const response=await fetch("/api/chat/lock-pin",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({contactId:item.id,pin})});if(response.ok)done++;}catch{}}await loadMyContacts();setBulkLockMode(false);showToast(done+" chat"+(done===1?"":"s")+" locked with the same PIN.");});
 syncPrivateFolderVisibility();
+function isPrivateChatMuted(contactId){return localStorage.getItem(privateChatKey("muted:"+contactId))==="on";}
+function renderLockedChatSettings(){const host=$("lockedSettingsChats");if(!host)return;host.replaceChildren();const chats=myContacts.filter(item=>Number(item.locked)===1&&Number(item.archived)!==1);if(!chats.length){const p=document.createElement("p");p.className="settings-hint";p.textContent="No locked conversations yet.";host.appendChild(p);return;}chats.forEach(item=>{const row=document.createElement("div");row.className="locked-settings-chat";const info=document.createElement("div");const name=document.createElement("b");name.textContent=item.username;const state=document.createElement("small");state.textContent="Status: Locked · "+(isPrivateChatMuted(item.id)?"Muted":"Unmuted");info.append(name,state);const mute=document.createElement("button");mute.type="button";mute.textContent=isPrivateChatMuted(item.id)?"Unmute chat":"Mute chat";mute.addEventListener("click",()=>{localStorage.setItem(privateChatKey("muted:"+item.id),isPrivateChatMuted(item.id)?"off":"on");renderLockedChatSettings();renderContacts();});const lock=document.createElement("button");lock.type="button";lock.textContent="Unlock";lock.addEventListener("click",async()=>{await updateContact(item.id,{locked:false});renderLockedChatSettings();});row.append(info,mute,lock);host.appendChild(row);});}
+function openLockedChatSettings(){const mode=localStorage.getItem(privateChatKey("open-method"))||"secret";document.querySelectorAll('input[name="lockedOpenMethod"]').forEach(input=>input.checked=input.value===mode);renderLockedChatSettings();$("lockedSettingsOverlay").style.display="flex";$("lockedFolderMenu").hidden=true;}
+$("lockedFolderMore")?.addEventListener("click",e=>{e.stopPropagation();$("lockedFolderMenu").hidden=!$("lockedFolderMenu").hidden;});
+$("openLockedSettings")?.addEventListener("click",openLockedChatSettings);
+$("closeLockedSettings")?.addEventListener("click",()=>$("lockedSettingsOverlay").style.display="none");
+$("lockedSettingsOverlay")?.addEventListener("click",e=>{if(e.target===$("lockedSettingsOverlay"))$("lockedSettingsOverlay").style.display="none";});
+document.querySelectorAll('input[name="lockedOpenMethod"]').forEach(input=>input.addEventListener("change",()=>{localStorage.setItem(privateChatKey("open-method"),input.value);showToast(input.value==="password"?"Password opening selected. Set a password if you have not already.":"Secret-code opening selected.");}));
+$("changeLockedCredential")?.addEventListener("click",()=>{const mode=document.querySelector('input[name="lockedOpenMethod"]:checked')?.value||"secret";setPrivateSecretCode().then(()=>{if(localStorage.getItem(privateChatKey("secret-hash")))showToast(mode==="password"?"Password saved for folder access.":"Secret code saved for folder access.");});});
+document.addEventListener("click",e=>{if(!$("lockedFolderMenu")?.contains(e.target)&&e.target!==$("lockedFolderMore"))$("lockedFolderMenu").hidden=true;});
 
 function markConversationRead(username, upToId) {
   if (!username || !upToId || !socket?.connected) return;
