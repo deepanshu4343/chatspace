@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>Discover · ChatSpace</title>
+<style>
+:root{color-scheme:dark;--bg:#070c15;--panel:#101b2b;--panel2:#0c1625;--line:#24364b;--mint:#56e4c5;--blue:#86aaff;--text:#f4f8ff;--muted:#9aabc0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -15%,#183a50 0,transparent 42%),var(--bg);color:var(--text);font:15px Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}.top{height:72px;position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:0 max(22px,calc((100vw - 1280px)/2));background:#091321eF;border-bottom:1px solid var(--line);backdrop-filter:blur(18px)}
+.brand{font-size:23px;font-weight:900;letter-spacing:-1px}.brand span{color:var(--mint)}.toplinks{display:flex;align-items:center;gap:10px}.toplinks a{padding:10px 13px;border-radius:11px;color:var(--muted)}.toplinks a:hover,.toplinks a.active{background:#16283a;color:var(--mint)}
+.wrap{max-width:1280px;margin:auto;padding:38px 24px 70px}.eyebrow{font-size:11px;font-weight:850;letter-spacing:2px;color:var(--mint);text-transform:uppercase}.hero{position:relative;overflow:hidden;display:grid;grid-template-columns:1.2fr .8fr;gap:25px;align-items:center;min-height:310px;padding:42px;border:1px solid #31506a;border-radius:28px;background:linear-gradient(115deg,#142b3d 0%,#102032 55%,#172c40 100%);box-shadow:0 24px 70px #0004}
+.hero:after{content:"";position:absolute;width:360px;height:360px;border-radius:50%;right:3%;top:-35%;background:radial-gradient(circle,#56e4c533,transparent 68%);pointer-events:none}
+.hero h1{font-size:clamp(36px,5vw,58px);line-height:1.02;letter-spacing:-2.5px;margin:13px 0}.hero p{max-width:570px;color:#b3c3d3;line-height:1.7;margin:0 0 22px}.hero-actions{display:flex;gap:10px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 17px;border-radius:12px;font-weight:800;background:linear-gradient(135deg,var(--mint),#35bca9);color:#06211d;border:0}.btn.secondary{background:#1a3044;color:#eaf4ff;border:1px solid #38516a}.hero-art{min-height:210px;display:grid;place-items:center;position:relative}.orb{width:205px;height:205px;border-radius:48px;transform:rotate(-12deg);background:linear-gradient(145deg,#59e6c6,#5e9dff 60%,#a48bff);box-shadow:0 25px 70px #0006;display:grid;place-items:center;font-size:82px}.float{position:absolute;padding:12px 16px;border:1px solid #ffffff30;border-radius:15px;background:#0a1728dd;box-shadow:0 12px 30px #0005;font-weight:800}.float.one{top:4px;right:4px}.float.two{bottom:0;left:0}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:38px 0 17px}.section-head h2{margin:0;font-size:23px;letter-spacing:-.5px}.section-head p{margin:6px 0 0;color:var(--muted);font-size:13px}.section-head a{color:var(--mint);font-weight:750;font-size:13px}
+.category-row{display:flex;gap:9px;overflow:auto;padding:2px 0 7px;scrollbar-width:none}.category-row::-webkit-scrollbar{display:none}.chip{white-space:nowrap;border:1px solid var(--line);border-radius:999px;background:#101b2b;color:#c6d2df;padding:10px 16px;font-weight:700}.chip:first-child{background:#173b39;border-color:#2b7769;color:var(--mint)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.tile{position:relative;overflow:hidden;min-height:215px;padding:22px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#142338,#0e1928);display:flex;flex-direction:column;justify-content:space-between;transition:.2s}.tile:hover{transform:translateY(-3px);border-color:#477b7b}.tile .symbol{font-size:35px}.tile h3{margin:18px 0 6px;font-size:20px}.tile p{margin:0;color:var(--muted);line-height:1.55;font-size:13px}.tile .foot{display:flex;align-items:center;justify-content:space-between;margin-top:20px;color:var(--mint);font-size:12px;font-weight:800}.tag{font-size:10px;letter-spacing:.8px;text-transform:uppercase;padding:6px 9px;border-radius:999px;background:#23364a;color:#c4d5e5}
+.wide-grid{display:grid;grid-template-columns:1.3fr .7fr;gap:16px}.feature{min-height:190px;padding:25px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(120deg,#173c3b,#12283b);display:flex;flex-direction:column;justify-content:space-between}.feature.alt{background:linear-gradient(120deg,#30284e,#172b43)}.feature h3{font-size:23px;margin:8px 0}.feature p{max-width:560px;color:#c1d0dc;line-height:1.6;margin:0}.feature a{margin-top:18px;color:var(--mint);font-weight:850}
+.note{margin-top:22px;padding:15px 17px;border:1px solid #2b4056;border-radius:14px;background:#0c1725;color:#aebed0;font-size:12px;line-height:1.6}
+@media(max-width:800px){.hero{grid-template-columns:1fr;padding:30px}.hero-art{min-height:180px}.orb{width:150px;height:150px;font-size:62px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide-grid{grid-template-columns:1fr}.top{padding:0 15px}.toplinks{gap:0}.toplinks a{padding:9px;font-size:12px}.wrap{padding:22px 14px 55px}}
+@media(max-width:520px){.brand{font-size:19px}.toplinks a:nth-child(3){display:none}.hero{border-radius:20px;padding:24px}.hero h1{font-size:39px}.grid{grid-template-columns:1fr}.tile{min-height:180px}.section-head{margin-top:30px}.wrap{padding-top:17px}}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="/chat">Chat<span>Space</span></a><nav class="toplinks" aria-label="Explore navigation"><a class="active" href="/discover">Discover</a><a href="/reels">Reels</a><a href="/videos">Videos</a><a href="/live">Live</a><a href="/communities">Communities</a><a href="/notifications">Alerts</a><a href="/memories">Memories</a><a href="/saved">Saved</a><a href="/profile">Profile</a><a href="/chat">Chats</a></nav></header>
+<main class="wrap">
+<section class="hero"><div><div class="eyebrow">Your world, in one space</div><h1>Find your next<br><span style="color:var(--mint)">something.</span></h1><p>Explore creator videos, quick Reels, stories and the communities growing across ChatSpace. A new place to discover what matters to you.</p><div class="hero-actions"><a class="btn" href="/reels">Explore Reels <span aria-hidden="true">↗</span></a><a class="btn secondary" href="/videos">Watch videos</a></div></div><div class="hero-art" aria-hidden="true"><div class="orb">✦</div><div class="float one">✧ Discover</div><div class="float two">◉ Create & share</div></div></section>
+<div class="section-head"><div><h2>Explore by mood</h2><p>Choose a corner of ChatSpace to explore.</p></div></div>
+<div class="category-row" aria-label="Explore categories"><span class="chip">For you</span><span class="chip">Gaming</span><span class="chip">Creators</span><span class="chip">Learning</span><span class="chip">Entertainment</span><span class="chip">Technology</span><span class="chip">Sports</span><span class="chip">Music</span></div>
+<div class="section-head"><div><h2>What are you in the mood for?</h2><p>Jump into a ChatSpace experience.</p></div></div>
+<section class="grid">
+<a class="tile" href="/reels"><div><div class="symbol">▶</div><span class="tag">Quick watch</span><h3>Reels</h3><p>Short videos, creator moments and fast discoveries.</p></div><div class="foot">Open Reels <span>↗</span></div></a>
+<a class="tile" href="/videos"><div><div class="symbol">▣</div><span class="tag">Watch & learn</span><h3>Videos</h3><p>Long-form videos, topics and channels from creators.</p></div><div class="foot">Browse videos <span>↗</span></div></a>
+<a class="tile" href="/chat#stories"><div><div class="symbol">◉</div><span class="tag">24-hour moments</span><h3>Stories</h3><p>Catch up on moments shared by people you connect with.</p></div><div class="foot">Open Stories <span>↗</span></div></a>
+</section>
+<div class="section-head"><div><h2>More to explore</h2><p>New spaces are being prepared for the ChatSpace community.</p></div></div>
+<section class="wide-grid">
+<article class="feature"><div><div class="eyebrow">Creator community</div><h3>Meet the people behind the posts.</h3><p>Discover creators, follow their work and find fresh perspectives across the platform.</p></div><a href="/creator-studio">Open Creator Studio ↗</a></article>
+<article class="feature alt"><div><div class="eyebrow">Your space</div><h3>Make something worth sharing.</h3><p>Capture a moment or start a conversation with your friends.</p></div><a href="/chat">Go to ChatSpace ↗</a></article>
+</section>
+<div class="note">Discover is a new visual section. Recommendations and personalized discovery will be connected to real account and content data in the next development phase. No sample creator accounts or fake posts are shown here.</div>
+
+<section class="section-head"><div><h2>More from ChatSpace</h2><p>New spaces for your everyday connections.</p></div></section>
+<section class="grid">
+<a class="tile" href="/broadcast-channels"><div><div class="symbol">📡</div><span class="tag">Creator updates</span><h3>Broadcast Channels</h3><p>Follow creators and topics through focused updates.</p></div><div class="foot">Explore channels <span>↗</span></div></a>
+<a class="tile" href="/close-friends"><div><div class="symbol">💚</div><span class="tag">Private sharing</span><h3>Close Friends</h3><p>Build a smaller audience for your personal stories.</p></div><div class="foot">Open close friends <span>↗</span></div></a>
+<a class="tile" href="/map"><div><div class="symbol">🗺️</div><span class="tag">Privacy first</span><h3>Snap Map</h3><p>Explore places and optional location sharing.</p></div><div class="foot">Explore map <span>↗</span></div></a>
+<a class="tile" href="/streaks"><div><div class="symbol">🔥</div><span class="tag">Daily connections</span><h3>Streaks</h3><p>Celebrate mutual daily conversations.</p></div><div class="foot">View streaks <span>↗</span></div></a>
+<a class="tile" href="/calls"><div><div class="symbol">☎</div><span class="tag">Stay connected</span><h3>Calls</h3><p>A home for voice and video conversations.</p></div><div class="foot">Open calls <span>↗</span></div></a>
+<a class="tile" href="/groups"><div><div class="symbol">👥</div><span class="tag">Together</span><h3>Group Chats</h3><p>Bring your people into one conversation.</p></div><div class="foot">Explore groups <span>↗</span></div></a>
+<a class="tile" href="/lenses"><div><div class="symbol">✨</div><span class="tag">Camera creativity</span><h3>Lens Studio</h3><p>Discover creative looks and future AR lenses.</p></div><div class="foot">Explore lenses <span>↗</span></div></a>
+<a class="tile" href="/analytics"><div><div class="symbol">📈</div><span class="tag">For creators</span><h3>Creator Analytics</h3><p>Review your real performance in Creator Studio.</p></div><div class="foot">Open analytics <span>↗</span></div></a>
+</section>
+</main>
+</body>
+</html>
