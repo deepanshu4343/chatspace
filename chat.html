@@ -991,7 +991,7 @@ const selectedLockContacts=new Set();
 function privateChatKey(suffix){return "chatspace:private-chats:"+suffix+":"+(currentUser?.username||"account");}
 async function privateSecretHash(value){const bytes=new TextEncoder().encode(value.normalize("NFC"));const digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");}
 function syncPrivateFolderVisibility(){const row=document.querySelector(".locked-chats-entry");if(!row)return;const hasLockedChats=myContacts.some(item=>Number(item.locked)===1&&Number(item.archived)!==1);const hidden=localStorage.getItem(privateChatKey("hide-folder"))==="on";row.hidden=!hasLockedChats||(hidden&&!secretChatsRevealed);const toolbar=$("lockedFolderToolbar");if(toolbar)toolbar.hidden=contactFilter!=="locked";const count=$("lockedFolderCount");if(count)count.textContent=myContacts.filter(item=>Number(item.locked)===1&&Number(item.archived)!==1).length+" protected conversations";const button=$("secretCodeButton");if(button)button.textContent=localStorage.getItem(privateChatKey("secret-hash"))?"Change secret code":"Set secret code";const toggle=$("hideLockedFolderToggle");if(toggle)toggle.checked=hidden;}
-async function setPrivateSecretCode(){const first=prompt("Create a secret password or emoji to reveal your hidden Locked chats folder.");if(first===null)return;const code=first.trim();if(!code||code.length>64){showToast("Use 1–64 characters.");return;}const again=prompt("Enter your secret code again to confirm.");if(again===null)return;if(code!==again.trim()){showToast("The codes did not match.");return;}try{localStorage.setItem(privateChatKey("secret-hash"),await privateSecretHash(code));secretChatsRevealed=false;search.value="";contactFilter="all";syncPrivateFolderVisibility();renderContacts();showToast("Secret code saved. Chat PINs remain separate.");}catch{showToast("Could not save your secret code.");}}
+async function setPrivateSecretCode(){const mode=document.querySelector('input[name="lockedOpenMethod"]:checked')?.value||localStorage.getItem(privateChatKey("open-method"))||"secret";const first=prompt(mode==="password"?"Create a password to reveal your hidden Locked chats folder.":"Create a secret code or emoji to reveal your hidden Locked chats folder.");if(first===null)return;const code=first.trim();if(!code||code.length>64){showToast("Use 1–64 characters.");return;}const again=prompt("Enter your secret code again to confirm.");if(again===null)return;if(code!==again.trim()){showToast("The codes did not match.");return;}try{localStorage.setItem(privateChatKey("secret-hash"),await privateSecretHash(code));secretChatsRevealed=false;search.value="";contactFilter="all";syncPrivateFolderVisibility();renderContacts();showToast("Secret code saved. Chat PINs remain separate.");}catch{showToast("Could not save your secret code.");}}
 async function checkPrivateSecretCode(value){const token=++secretCodeCheckToken;if(!value){secretChatsRevealed=false;syncPrivateFolderVisibility();renderContacts();return;}let expected="";try{expected=localStorage.getItem(privateChatKey("secret-hash"))||"";}catch{}if(!expected){secretChatsRevealed=false;return;}try{const matched=(await privateSecretHash(value))===expected;if(token!==secretCodeCheckToken)return;secretChatsRevealed=matched;syncPrivateFolderVisibility();if(matched){showToast("Folder revealed. Chat PINs are still required.");renderContacts();}}catch{secretChatsRevealed=false;}}
 function setBulkLockMode(enabled){bulkLockMode=enabled;selectedLockContacts.clear();$("bulkLockToolbar").hidden=!enabled;$("selectChatsButton").textContent=enabled?"Selecting…":"Select";$("bulkLockCount").textContent="0 selected";renderContacts();}
 let typingTimer = null;
@@ -1275,7 +1275,7 @@ function renderContacts() {
     const name = document.createElement("div"); name.className = "contact-name"; name.textContent = user.username + (Number(user.locked) ? "  🔒" : "");
     const status = document.createElement("div"); status.className = "contact-status";
     status.textContent = Number(user.locked) && !unlockedChats.has(String(user.id))
-      ? "🔒 Locked chat · messages hidden"
+      ? "🔒 Locked chat · messages hidden" + (isPrivateChatMuted(user.id) ? " · 🔕 Muted" : "")
       : (lastMessages[user.username] || (onlineList.some(x => String(x.id) === String(user.id)) ? "Online" : "Tap to open chat"));
     info.append(name,status); li.append(avatar,info);
     if (unread[user.username] > 0) { const badge=document.createElement("span");badge.className="unread";badge.textContent=unread[user.username]>99?"99+":unread[user.username];li.appendChild(badge); }
@@ -1560,13 +1560,15 @@ function handlePrivateMessage(message) {
         "Notification" in window &&
         Notification.permission === "granted") {
 
-      const preview = localStorage.getItem("chatspace-previews") !== "off";
-
-      new Notification("New ChatSpace message", {
-        body:preview
-          ? sender + ": " + message.text
-          : "You received a new message."
-      });
+      const senderContact = myContacts.find(item => item.username === sender);
+      if (!senderContact || !isPrivateChatMuted(senderContact.id)) {
+        const preview = localStorage.getItem("chatspace-previews") !== "off";
+        new Notification("New ChatSpace message", {
+          body:preview
+            ? sender + ": " + message.text
+            : "You received a new message."
+        });
+      }
     }
   }
 }
