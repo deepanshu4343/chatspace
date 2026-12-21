@@ -2180,5 +2180,101 @@ start();
 })();
 </script>
 
+
+<style>
+#chatspaceFeatureHub{position:fixed;inset:0;z-index:1300;background:#030812d9;display:none;align-items:center;justify-content:center;padding:14px;backdrop-filter:blur(12px)}
+#chatspaceFeatureHub.open{display:flex}
+.cs-hub-panel{width:min(760px,100%);max-height:92dvh;overflow:auto;background:#0d1928;color:#edf5fb;border:1px solid #2a4055;border-radius:24px;padding:20px;box-shadow:0 28px 100px #000b}
+.cs-hub-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.cs-hub-head h2{margin:0;font-size:22px}.cs-hub-close,.cs-hub-action{border:1px solid #2b4053;border-radius:11px;padding:10px 13px;background:#14263a;color:#edf5fb}
+.cs-hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cs-hub-card{background:linear-gradient(145deg,#13283a,#101c2c);border:1px solid #263b50;border-radius:16px;padding:15px;min-width:0}
+.cs-hub-card h3{margin:0 0 8px;font-size:15px}.cs-hub-card p{margin:0 0 12px;color:#9db0c0;font-size:12px;line-height:1.5}
+.cs-hub-card select,.cs-hub-card input[type=text]{width:100%;background:#091522;color:#edf5fb;border:1px solid #30475c;border-radius:10px;padding:11px}
+.cs-hub-actions{display:flex;gap:8px;flex-wrap:wrap}.cs-hub-action.primary{background:linear-gradient(135deg,#4de2c1,#29b99d);color:#06201d;border:0;font-weight:800}
+.cs-hub-note{color:#91a4b5;font-size:11px;line-height:1.5;margin:12px 2px 0}
+@media(max-width:560px){.cs-hub-grid{grid-template-columns:1fr}.cs-hub-panel{padding:15px;border-radius:18px}}
+</style>
+<section id="chatspaceFeatureHub" aria-label="ChatSpace features">
+ <div class="cs-hub-panel">
+  <div class="cs-hub-head"><div><div style="color:#4de2c1;font-size:11px;font-weight:800;letter-spacing:1.5px">CHATSPACE CONTROL CENTRE</div><h2>✨ Your ChatSpace</h2></div><button class="cs-hub-close" id="csHubClose" type="button">✕</button></div>
+  <div class="cs-hub-grid">
+   <article class="cs-hub-card"><h3>⏳ Disappearing messages</h3><p>Choose a default timer preference for this chat. Actual automatic deletion needs the server-side expiry upgrade.</p><select id="csDisappear"><option value="off">Off</option><option value="24h">24 hours</option><option value="7d">7 days</option><option value="90d">90 days</option></select></article>
+   <article class="cs-hub-card"><h3>🎨 Chat customization</h3><p>Choose a conversation look. Your choice is saved on this device.</p><select id="csTheme"><option value="default">Midnight teal</option><option value="ocean">Ocean blue</option><option value="violet">Violet glow</option><option value="forest">Forest green</option><option value="sunset">Sunset warm</option></select></article>
+   <article class="cs-hub-card"><h3>🛠️ Advanced message tools</h3><p>Message actions stay hidden until you press and hold a message. Existing tools include reply, react, copy, edit, delete and pin.</p><div class="cs-hub-actions"><button class="cs-hub-action" id="csFindMessages" type="button">Search messages</button><button class="cs-hub-action" id="csGoChat" type="button">Back to chat</button></div></article>
+   <article class="cs-hub-card"><h3>💾 Backup & restore</h3><p>Export or restore this device's ChatSpace preferences and contact list. This is not a full message/media backup.</p><div class="cs-hub-actions"><button class="cs-hub-action primary" id="csExport" type="button">Export backup</button><button class="cs-hub-action" id="csImport" type="button">Restore backup</button><input id="csImportFile" type="file" accept="application/json,.json" hidden></div></article>
+   <article class="cs-hub-card"><h3>🛡️ Privacy dashboard</h3><p>Quick controls for notification privacy. These settings apply on this device.</p><label style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0">Hide notification previews <input id="csHidePreviews" type="checkbox"></label><label style="display:flex;align-items:center;justify-content:space-between;gap:8px">Mute browser notifications <input id="csMuteNotifications" type="checkbox"></label></article>
+   <article class="cs-hub-card"><h3>🗂️ Smart chat folders</h3><p>Jump into existing chat filters: All, Unread, Pinned, Archived and Locked.</p><div class="cs-hub-actions"><button class="cs-hub-action" data-cs-filter="all">All</button><button class="cs-hub-action" data-cs-filter="unread">Unread</button><button class="cs-hub-action" data-cs-filter="pinned">Pinned</button><button class="cs-hub-action" data-cs-filter="archived">Archived</button><button class="cs-hub-action" data-cs-filter="locked">Locked</button></div></article>
+  </div>
+  <p class="cs-hub-note">Some controls are saved preferences or previews. Automatic message expiry, cloud backup, synced themes and server-wide privacy controls are not enabled by this visual update.</p>
+ </div>
+</section>
+<script>
+(() => {
+ const $=id=>document.getElementById(id), hub=$("chatspaceFeatureHub");
+ if(!hub)return;
+ const safeGet=(key,fallback="")=>{try{return localStorage.getItem(key)||fallback}catch{return fallback}};
+ const safeSet=(key,value)=>{try{localStorage.setItem(key,value)}catch{}};
+ const userKey=()=>String(window.currentUser?.username||$("myName")?.textContent||"guest").toLowerCase();
+ const key=name=>"chatspace:hub:"+userKey()+":"+name;
+ const openButton=document.createElement("button");
+ openButton.type="button";openButton.className="icon-btn";openButton.id="openChatspaceHub";
+ openButton.textContent="✨";openButton.title="ChatSpace features";openButton.setAttribute("aria-label","Open ChatSpace features");
+ document.querySelector(".top-row")?.appendChild(openButton);
+ const themes={
+  default:["#0d1725","#172638","#075b50"],
+  ocean:["#0b1d32","#173956","#075a78"],
+  violet:["#17142d","#29224a","#59408d"],
+  forest:["#0d211d","#1b3a31","#17634b"],
+  sunset:["#2a1b20","#49302d","#8b4938"]
+ };
+ function applyTheme(){
+  const t=$("csTheme").value||"default",v=themes[t]||themes.default;
+  const root=document.documentElement;
+  root.style.setProperty("--header",v[0]);root.style.setProperty("--bubble",v[1]);root.style.setProperty("--mine",v[2]);
+  safeSet(key("theme"),t);
+ }
+ function open(){
+  $("csDisappear").value=safeGet(key("disappear"),"off");
+  $("csTheme").value=safeGet(key("theme"),"default");
+  $("csHidePreviews").checked=safeGet("chatspace-previews","on")==="off";
+  $("csMuteNotifications").checked=safeGet("chatspace-notifications","on")==="off";
+  applyTheme();hub.classList.add("open");
+ }
+ function close(){hub.classList.remove("open")}
+ openButton.addEventListener("click",open);$("csHubClose").addEventListener("click",close);
+ hub.addEventListener("click",e=>{if(e.target===hub)close()});
+ $("csDisappear").addEventListener("change",e=>{safeSet(key("disappear"),e.target.value);showToast("Timer preference saved. Automatic expiry is not active yet.")});
+ $("csTheme").addEventListener("change",()=>{applyTheme();showToast("Chat appearance saved on this device.")});
+ $("csHidePreviews").addEventListener("change",e=>{safeSet("chatspace-previews",e.target.checked?"off":"on");const old=$("previewToggle");if(old)old.checked=!e.target.checked;showToast("Notification preview privacy updated.")});
+ $("csMuteNotifications").addEventListener("change",e=>{safeSet("chatspace-notifications",e.target.checked?"off":"on");const old=$("notificationToggle");if(old)old.checked=!e.target.checked;showToast("Browser notification setting updated.")});
+ $("csFindMessages").addEventListener("click",()=>{$("messageSearch").style.display="block";$("messageSearchInput")?.focus();close()});
+ $("csGoChat").addEventListener("click",close);
+ $("csExport").addEventListener("click",()=>{
+  const data={format:"chatspace-device-backup",version:1,createdAt:new Date().toISOString(),preferences:{theme:safeGet(key("theme"),"default"),disappear:safeGet(key("disappear"),"off"),previews:safeGet("chatspace-previews","on"),notifications:safeGet("chatspace-notifications","on")},contacts:(Array.isArray(window.myContacts)?window.myContacts:[]).map(c=>({username:c.username,archived:Number(c.archived)===1,pinned:Number(c.pinned)===1,locked:Number(c.locked)===1}))};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="chatspace-device-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);showToast("Device preferences backup exported.");
+ });
+ $("csImport").addEventListener("click",()=>$("csImportFile").click());
+ $("csImportFile").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  try{const data=JSON.parse(await file.text());if(data.format!=="chatspace-device-backup"||data.version!==1)throw Error("This is not a supported ChatSpace backup.");
+   if(data.preferences?.theme&&themes[data.preferences.theme])safeSet(key("theme"),data.preferences.theme);
+   if(["off","24h","7d","90d"].includes(data.preferences?.disappear))safeSet(key("disappear"),data.preferences.disappear);
+   if(["on","off"].includes(data.preferences?.previews))safeSet("chatspace-previews",data.preferences.previews);
+   if(["on","off"].includes(data.preferences?.notifications))safeSet("chatspace-notifications",data.preferences.notifications);
+   open();showToast("Preferences restored. Chat messages and media are not included.");
+  }catch(err){showToast(err.message||"Could not restore backup.");}finally{e.target.value=""}
+ });
+ hub.querySelectorAll("[data-cs-filter]").forEach(button=>button.addEventListener("click",()=>{
+  const filter=button.dataset.csFilter;
+  if(typeof contactFilter!=="undefined"){contactFilter=filter;renderContacts();close();showToast(filter==="all"?"Showing all chats.":"Showing "+filter+" chats.");}
+ }));
+ const savedTheme=safeGet(key("theme"),"default");
+ if(themes[savedTheme]){const select=$("csTheme");select.value=savedTheme;applyTheme()}
+ document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+})();
+</script>
+
 </body>
 </html>
