@@ -1765,6 +1765,7 @@ async function start() {
     $("myAvatar").textContent = avatarLetter(currentUser.username);
 
     socket = io({withCredentials:true});
+    socket.on("sticker animation",data=>window.chatSpacePlayStickerEffect?.(data));
 
     socket.on("connect", () => {
       $("myStatus").textContent = "● Online";
@@ -2400,9 +2401,6 @@ start();
    target.appendChild(burst);setTimeout(()=>burst.remove(),1000);
   }
  };
- if(typeof socket!=="undefined"&&socket){
-  socket.on("sticker animation",data=>window.chatSpacePlayStickerEffect?.(data));
- }
  drawPack("faces");
 })();
 </script>
