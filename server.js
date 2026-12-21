@@ -300,6 +300,24 @@ io.on("connection", socket => {
     }
   });
 
+
+  socket.on("sticker animation", async data => {
+    try {
+      const messageId=Number(data?.id);
+      const effect=data?.effect==="special"?"special":"tap";
+      if(!Number.isSafeInteger(messageId)||messageId<1)return;
+      const message=await messages.getMessage(messageId,user.id);
+      if(!message)return;
+      const text=String(message.text||"");
+      if(!/^\\[\\[CHATSPACE_STICKER:[a-z0-9_-]+\\]\\]$/.test(text))return;
+      const senderId=Number(message.sender_id),recipientId=Number(message.recipient_id);
+      if(senderId!==user.id&&recipientId!==user.id)return;
+      const otherId=senderId===user.id?recipientId:senderId;
+      if(await contacts.isChatLocked(user.id,otherId)&&!socket.unlockedChats.has(String(otherId)))return;
+      io.to("user:"+user.id).to("user:"+otherId).emit("sticker animation",{id:messageId,effect});
+    } catch(error) { console.error("Sticker animation error:",error.message); }
+  });
+
   socket.on("get private history", async data => {
     try {
       if (typeof data?.username !== "string") return;
