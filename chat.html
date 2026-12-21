@@ -2251,7 +2251,7 @@ start();
  $("csFindMessages").addEventListener("click",()=>{$("messageSearch").style.display="block";$("messageSearchInput")?.focus();close()});
  $("csGoChat").addEventListener("click",close);
  $("csExport").addEventListener("click",()=>{
-  const data={format:"chatspace-device-backup",version:1,createdAt:new Date().toISOString(),preferences:{theme:safeGet(key("theme"),"default"),disappear:safeGet(key("disappear"),"off"),previews:safeGet("chatspace-previews","on"),notifications:safeGet("chatspace-notifications","on")},contacts:(Array.isArray(window.myContacts)?window.myContacts:[]).map(c=>({username:c.username,archived:Number(c.archived)===1,pinned:Number(c.pinned)===1,locked:Number(c.locked)===1}))};
+  const data={format:"chatspace-device-backup",version:1,createdAt:new Date().toISOString(),preferences:{theme:safeGet(key("theme"),"default"),disappear:safeGet(key("disappear"),"off"),previews:safeGet("chatspace-previews","on"),notifications:safeGet("chatspace-notifications","on")},contacts:(typeof myContacts!=="undefined"&&Array.isArray(myContacts)?myContacts:[]).map(c=>({username:c.username,archived:Number(c.archived)===1,pinned:Number(c.pinned)===1,locked:Number(c.locked)===1}))};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="chatspace-device-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);showToast("Device preferences backup exported.");
  });
