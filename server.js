@@ -309,7 +309,7 @@ io.on("connection", socket => {
       const message=await messages.getMessage(messageId,user.id);
       if(!message)return;
       const text=String(message.text||"");
-      if(!/^\\[\\[CHATSPACE_STICKER:[a-z0-9_-]+\\]\\]$/.test(text))return;
+      if(!/^\\[\\[CHATSPACE_STICKER_V1:.+\\]\\]$/.test(text))return;
       const senderId=Number(message.sender_id),recipientId=Number(message.recipient_id);
       if(senderId!==user.id&&recipientId!==user.id)return;
       const otherId=senderId===user.id?recipientId:senderId;
