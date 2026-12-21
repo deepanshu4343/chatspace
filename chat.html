@@ -672,25 +672,7 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
 
 </style>
 
-<style>
-#stickerPicker{display:none;position:absolute;left:10px;bottom:68px;width:min(340px,calc(100vw - 32px));padding:14px;background:var(--header);border:1px solid var(--border);border-radius:18px;box-shadow:0 12px 40px #0008;z-index:18}
-#stickerPicker.open{display:block}.sticker-picker-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:800}
-#stickerGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.sticker-choice{background:var(--input);border:1px solid var(--border);border-radius:13px;min-height:62px;font-size:34px;cursor:pointer;transition:transform .15s,background .15s}
-.sticker-choice:active{transform:scale(.88)}.sticker-choice small{display:block;font-size:9px;color:var(--muted);margin-top:2px}
-#stickerButton{font-size:19px;flex:none}
-.message.sticker-message{max-width:min(66%,260px)}
-.message.sticker-message .bubble{background:transparent!important;padding:3px 8px;box-shadow:none;overflow:visible}
-.chat-sticker{display:inline-block;font-size:clamp(58px,13vw,88px);line-height:1.12;cursor:pointer;user-select:none;filter:drop-shadow(0 7px 8px #0003);transform-origin:center}
-.chat-sticker.sticker-tap{animation:csStickerTap .62s cubic-bezier(.2,.8,.2,1)}
-.chat-sticker.sticker-special{animation:csStickerSpecial 1.15s cubic-bezier(.2,.8,.2,1)}
-@keyframes csStickerTap{0%{transform:scale(.65) rotate(-10deg)}45%{transform:scale(1.28) rotate(8deg)}75%{transform:scale(.94) rotate(-3deg)}100%{transform:scale(1) rotate(0)}}
-@keyframes csStickerSpecial{0%{transform:scale(.4) rotate(-25deg);filter:brightness(1)}30%{transform:scale(1.55) rotate(18deg);filter:brightness(1.5) drop-shadow(0 0 22px #ffd76a)}65%{transform:scale(.88) rotate(-12deg)}100%{transform:scale(1) rotate(0);filter:drop-shadow(0 7px 8px #0003)}}
-.sticker-burst{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;z-index:3;font-size:28px}
-.sticker-burst span{position:absolute;animation:csBurst .95s ease-out forwards}
-@keyframes csBurst{0%{opacity:0;transform:translate(0,0) scale(.3)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.25)}}
-@media(max-width:520px){#stickerPicker{bottom:66px}.message.sticker-message{max-width:78%}}
-</style>
+
 </head>
 
 <body>
@@ -782,7 +764,6 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
   </div>
 
   <form class="composer" id="form">
-    <div class="emoji-wrap" style="position:relative"><button type="button" class="icon-btn" id="stickerButton" title="Stickers" aria-label="Open stickers">🎭</button><div id="stickerPicker"><div class="sticker-picker-head"><span>Sticker collection</span><button type="button" id="closeStickerPicker" class="icon-btn" aria-label="Close stickers">✕</button></div><div id="stickerGrid"></div></div></div>
     <div class="emoji-wrap">
       <button type="button" class="icon-btn" id="emojiButton">😊</button>
       <div id="emojiPanel"></div>
@@ -1225,7 +1206,7 @@ function showMessage(data, mine, status = "") {
   const stickerEmoji = window.chatSpaceStickerEmoji?.(data.text);
   if (stickerEmoji && !data.deleted) {
     item.classList.add("sticker-message");
-    window.chatSpaceRenderSticker?.(bubble, stickerEmoji);
+    window.chatSpaceRenderSticker?.(bubble, stickerEmoji, data);
   } else {
     const textNode = document.createElement("div");
     textNode.textContent = data.text;
@@ -2388,75 +2369,46 @@ start();
   const match=typeof text==="string"&&text.match(/^\[\[CHATSPACE_STICKER_V1:(.+)\]\]$/);
   return match?match[1]:null;
  };
- window.chatSpaceRenderSticker=(bubble,emoji)=>{
+ window.chatSpaceRenderSticker=(bubble,emoji,messageData)=>{
   bubble.replaceChildren();
   const display=document.createElement("span");display.className="sticker-display";display.setAttribute("role","button");display.setAttribute("tabindex","0");display.setAttribute("aria-label","Animated sticker. Tap three times for a special effect.");
   const art=document.createElement("span");art.className="sticker-art";art.textContent=emoji;
   const special=document.createElement("span");special.className="sticker-special";
   const hint=document.createElement("span");hint.className="sticker-tap-hint";hint.textContent="Tap 3× for a surprise";
   display.append(art,special,hint);bubble.appendChild(display);
-  let taps=0,resetTimer=null,effectTimer=null;
+  let taps=0,resetTimer=null;
   function tap(){
    taps++;clearTimeout(resetTimer);resetTimer=setTimeout(()=>{taps=0},1300);
-   if(taps>=3){
-    display.classList.remove("special");void display.offsetWidth;display.classList.add("special");taps=0;
-    clearTimeout(effectTimer);effectTimer=setTimeout(()=>display.classList.remove("special"),1000);
+   const effect=taps>=3?"special":"tap";
+   if(taps>=3)taps=0;
+   if(messageData?.id&&typeof socket!=="undefined"&&socket?.connected){
+    socket.emit("sticker animation",{id:Number(messageData.id),effect});
    }else{
-    display.animate([{transform:"scale(1)"},{transform:"scale(1.16) rotate(-5deg)"},{transform:"scale(1)"}],{duration:260,easing:"ease-out"});
+    window.chatSpacePlayStickerEffect?.({id:messageData?.id,effect,display});
    }
   }
   display.addEventListener("click",tap);
   display.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tap()}});
  };
+ window.chatSpacePlayStickerEffect=({id,effect,display:directDisplay}={})=>{
+  const item=id?[...document.querySelectorAll(".message")].find(el=>el.dataset.messageId===String(id)):null;
+  const target=directDisplay||item?.querySelector(".sticker-display");if(!target)return;
+  target.classList.remove("special","tap");void target.offsetWidth;
+  target.classList.add(effect==="special"?"special":"tap");
+  if(effect==="special"){
+   const burst=document.createElement("span");burst.className="sticker-special-burst";burst.textContent="✨ 🎉 💖 🌟";
+   target.appendChild(burst);setTimeout(()=>burst.remove(),1000);
+  }
+ };
+ if(typeof socket!=="undefined"&&socket){
+  socket.on("sticker animation",data=>window.chatSpacePlayStickerEffect?.(data));
+ }
  drawPack("faces");
 })();
 </script>
 
 
-<script>
-(() => {
- const packs={heart:"💖",laugh:"😂",love:"🥰",fire:"🔥",party:"🎉",cool:"😎",cat:"😻",butterfly:"🦋",crown:"👑",rainbow:"🌈",rocket:"🚀",sparkle:"✨"};
- window.ChatSpaceStickers=packs;window.__csStickerTaps=new Map();
- const $=id=>document.getElementById(id),picker=$("stickerPicker"),grid=$("stickerGrid"),button=$("stickerButton");
- if(!picker||!grid||!button)return;
- Object.entries(packs).forEach(([name,emoji])=>{
-  const b=document.createElement("button");b.type="button";b.className="sticker-choice";b.innerHTML=emoji+"<small>"+name+"</small>";
-  b.addEventListener("click",()=>{
-   if(!selectedUsername){showToast("Open a private chat to send a sticker.");return;}
-   if(!socket?.connected){showToast("Wait for ChatSpace to reconnect.");return;}
-   const text="[[CHATSPACE_STICKER:"+name+"]]",clientId=window.crypto?.randomUUID?.()||(Date.now().toString(36)+Math.random().toString(36).slice(2));
-   addPrivateOptimisticMessage(text,null,clientId);
-   socket.emit("private message",{to:selectedUsername,text,replyTo:null,clientId});
-   picker.classList.remove("open");
-  });
-  grid.appendChild(b);
- });
- button.addEventListener("click",()=>picker.classList.toggle("open"));
- $("closeStickerPicker").addEventListener("click",()=>picker.classList.remove("open"));
- document.addEventListener("pointerdown",e=>{if(!picker.contains(e.target)&&e.target!==button)picker.classList.remove("open")});
- document.addEventListener("keydown",e=>{if(e.key==="Escape")picker.classList.remove("open")});
- function playStickerAnimation(data){
-  const item=[...document.querySelectorAll(".message")].find(el=>el.dataset.messageId===String(data.id));
-  const sticker=item?.querySelector(".chat-sticker");if(!sticker)return;
-  sticker.classList.remove("sticker-tap","sticker-special");void sticker.offsetWidth;
-  sticker.classList.add(data.effect==="special"?"sticker-special":"sticker-tap");
-  if(data.effect==="special"){
-   const burst=document.createElement("div");burst.className="sticker-burst";
-   ["✨","💫","⭐","🎉","💖","🌟","🎊","🪄"].forEach((emoji,index)=>{
-    const span=document.createElement("span");span.textContent=emoji;
-    const angle=(Math.PI*2*index)/8,dist=70+Math.random()*35;
-    span.style.setProperty("--dx",Math.cos(angle)*dist+"px");span.style.setProperty("--dy",Math.sin(angle)*dist+"px");
-    burst.appendChild(span);
-   });
-   item.style.position="relative";item.appendChild(burst);setTimeout(()=>burst.remove(),1100);
-  }
- }
- if(typeof socket!=="undefined"&&socket){
-  socket.on("sticker animation",playStickerAnimation);
- }
- window.__csPlayStickerAnimation=playStickerAnimation;
-})();
-</script>
+
 
 </body>
 </html>
