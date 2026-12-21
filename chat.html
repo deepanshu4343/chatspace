@@ -1201,9 +1201,15 @@ function showMessage(data, mine, status = "") {
     bubble.appendChild(preview);
   }
 
-  const textNode = document.createElement("div");
-  textNode.textContent = data.text;
-  bubble.appendChild(textNode);
+  const stickerEmoji = window.chatSpaceStickerEmoji?.(data.text);
+  if (stickerEmoji && !data.deleted) {
+    item.classList.add("sticker-message");
+    window.chatSpaceRenderSticker?.(bubble, stickerEmoji);
+  } else {
+    const textNode = document.createElement("div");
+    textNode.textContent = data.text;
+    bubble.appendChild(textNode);
+  }
 
   item.append(meta, bubble);
 
@@ -2273,6 +2279,115 @@ start();
  const savedTheme=safeGet(key("theme"),"default");
  if(themes[savedTheme]){const select=$("csTheme");select.value=savedTheme;applyTheme()}
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+})();
+</script>
+
+
+<style>
+/* Telegram-inspired animated sticker studio */
+#stickerButton{font-size:21px;flex:0 0 42px}
+#stickerStudio{display:none;position:absolute;left:10px;bottom:62px;width:min(360px,calc(100vw - 28px));height:390px;max-height:55dvh;z-index:40;background:#101d2c;border:1px solid #30465b;border-radius:20px;box-shadow:0 18px 55px #0009;overflow:hidden;color:#eef7ff}
+#stickerStudio.open{display:flex;flex-direction:column}
+.sticker-head{padding:13px 14px 9px;display:flex;align-items:center;justify-content:space-between}
+.sticker-head strong{font-size:15px}.sticker-head small{font-size:10px;color:#92a9bc}
+.sticker-tabs{display:flex;gap:6px;padding:0 10px 10px;overflow-x:auto}
+.sticker-tab{border:1px solid #2c4258;background:#16283b;color:#b9cad8;border-radius:18px;padding:7px 11px;font-size:11px;white-space:nowrap}
+.sticker-tab.active{background:#2dd6b3;color:#06251f;border-color:#2dd6b3;font-weight:800}
+.sticker-grid{padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;overflow:auto}
+.sticker-pick{min-height:68px;border:1px solid #263c51;border-radius:14px;background:linear-gradient(145deg,#1a3045,#122236);font-size:37px;display:grid;place-items:center;transition:transform .15s,background .15s}
+.sticker-pick:active{transform:scale(.88);background:#24445b}
+.sticker-foot{padding:8px 12px;border-top:1px solid #273c50;color:#91a6b8;font-size:10px}
+.message.sticker-message .bubble{background:transparent!important;padding:2px 7px;overflow:visible}
+.sticker-display{position:relative;display:inline-grid;place-items:center;min-width:90px;min-height:90px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.sticker-art{font-size:76px;line-height:1.1;filter:drop-shadow(0 7px 10px #0005);transform-origin:center;animation:csStickerFloat 2.4s ease-in-out infinite}
+@keyframes csStickerFloat{0%,100%{transform:translateY(0) rotate(-3deg) scale(1)}50%{transform:translateY(-5px) rotate(3deg) scale(1.04)}}
+.sticker-message .meta{font-size:10px}
+.sticker-special{position:absolute;inset:-15px;pointer-events:none;display:none}
+.sticker-display.special .sticker-special{display:block;animation:csSpecialPop .9s ease-out both}
+.sticker-display.special .sticker-art{animation:csStickerSuper .85s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes csSpecialPop{0%{opacity:0;transform:scale(.25) rotate(-25deg)}35%{opacity:1;transform:scale(1.15) rotate(10deg)}100%{opacity:0;transform:scale(1.65) rotate(25deg)}}
+@keyframes csStickerSuper{0%{transform:scale(.6) rotate(-15deg)}35%{transform:scale(1.55) rotate(12deg)}65%{transform:scale(.92) rotate(-6deg)}100%{transform:scale(1.15) rotate(0)}}
+.sticker-special:before{content:"✨💥✨";position:absolute;inset:0;display:grid;place-items:center;font-size:38px;letter-spacing:3px;text-shadow:0 0 18px #ffdb75}
+.sticker-special:after{content:"";position:absolute;inset:0;border:4px solid #ffe28a;border-radius:50%;animation:csRing .75s ease-out both}
+@keyframes csRing{from{transform:scale(.25);opacity:1}to{transform:scale(1.5);opacity:0}}
+.sticker-tap-hint{position:absolute;bottom:-13px;left:50%;transform:translateX(-50%);font-size:9px;color:#9eb2c3;white-space:nowrap}
+@media(max-width:520px){#stickerStudio{left:8px;width:calc(100vw - 24px);bottom:61px;height:350px}.sticker-grid{grid-template-columns:repeat(4,1fr)}}
+</style>
+
+<div id="stickerStudio" role="dialog" aria-label="Sticker area">
+ <div class="sticker-head"><div><strong>✨ Stickers</strong><br><small>Tap to send · tap sent stickers for reactions</small></div><button type="button" class="cs-hub-close" id="stickerClose">✕</button></div>
+ <div class="sticker-tabs" id="stickerTabs">
+  <button type="button" class="sticker-tab active" data-pack="faces">😊 Faces</button>
+  <button type="button" class="sticker-tab" data-pack="love">💖 Love</button>
+  <button type="button" class="sticker-tab" data-pack="animals">🐾 Animals</button>
+  <button type="button" class="sticker-tab" data-pack="fun">🎉 Fun</button>
+ </div>
+ <div class="sticker-grid" id="stickerGrid"></div>
+ <div class="sticker-foot">Animated stickers play for everyone in the conversation. Tap 3 times for a special burst!</div>
+</div>
+
+<script>
+(() => {
+ const $=id=>document.getElementById(id), studio=$("stickerStudio"), composer=document.querySelector(".composer"), messagesEl=$("messages");
+ if(!studio||!composer||!messagesEl)return;
+ const packs={
+  faces:["😀","😂","🥹","😍","😎","🤩","🥳","🤯","😭","😴","🤗","😇","😜","🙃","🥰","🤔"],
+  love:["❤️","💖","💘","💝","💕","💗","💓","💞","💌","😘","🌹","🫶","💍","💐","💋","✨"],
+  animals:["🐱","🐶","🐼","🦊","🐸","🐵","🐻","🐰","🦄","🐧","🐥","🦋","🐢","🐨","🦁","🐙"],
+  fun:["🎉","🔥","🚀","👑","💯","⚡","🌈","🍕","🎮","🏆","🎈","🪩","🍿","💎","🎯","🛸"]
+ };
+ const button=document.createElement("button");button.type="button";button.id="stickerButton";button.className="icon-btn";button.textContent="🧸";button.title="Stickers";button.setAttribute("aria-label","Open sticker area");
+ composer.insertBefore(button,composer.querySelector("#input"));
+ let activePack="faces";
+ function drawPack(name){
+  activePack=name;
+  studio.querySelectorAll(".sticker-tab").forEach(t=>t.classList.toggle("active",t.dataset.pack===name));
+  const grid=$("stickerGrid");grid.replaceChildren();
+  packs[name].forEach(emoji=>{
+   const pick=document.createElement("button");pick.type="button";pick.className="sticker-pick";pick.textContent=emoji;pick.setAttribute("aria-label","Send "+emoji+" sticker");
+   pick.addEventListener("click",()=>sendSticker(emoji));grid.appendChild(pick);
+  });
+ }
+ function open(){if(!selectedUsername){showToast("Open a private chat to send stickers.");return;}studio.classList.add("open");drawPack(activePack)}
+ function close(){studio.classList.remove("open")}
+ function marker(emoji){return "[[CHATSPACE_STICKER_V1:"+emoji+"]]"}
+ function sendSticker(emoji){
+  if(!selectedUsername||!socket?.connected){showToast("Open a connected private chat first.");return;}
+  const text=marker(emoji),clientId=window.crypto?.randomUUID?.()||(Date.now().toString(36)+Math.random().toString(36).slice(2));
+  addPrivateOptimisticMessage(text,null,clientId);
+  socket.emit("private message",{to:selectedUsername,text,replyTo:null,clientId});
+  close();
+ }
+ button.addEventListener("click",()=>studio.classList.contains("open")?close():open());
+ $("stickerClose").addEventListener("click",close);
+ $("stickerTabs").addEventListener("click",e=>{const tab=e.target.closest("[data-pack]");if(tab)drawPack(tab.dataset.pack)});
+ document.addEventListener("pointerdown",e=>{if(!studio.contains(e.target)&&e.target!==button)close()});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+ window.chatSpaceStickerEmoji=text=>{
+  const match=typeof text==="string"&&text.match(/^\[\[CHATSPACE_STICKER_V1:(.+)\]\]$/);
+  return match?match[1]:null;
+ };
+ window.chatSpaceRenderSticker=(bubble,emoji)=>{
+  bubble.replaceChildren();
+  const display=document.createElement("span");display.className="sticker-display";display.setAttribute("role","button");display.setAttribute("tabindex","0");display.setAttribute("aria-label","Animated sticker. Tap three times for a special effect.");
+  const art=document.createElement("span");art.className="sticker-art";art.textContent=emoji;
+  const special=document.createElement("span");special.className="sticker-special";
+  const hint=document.createElement("span");hint.className="sticker-tap-hint";hint.textContent="Tap 3× for a surprise";
+  display.append(art,special,hint);bubble.appendChild(display);
+  let taps=0,resetTimer=null,effectTimer=null;
+  function tap(){
+   taps++;clearTimeout(resetTimer);resetTimer=setTimeout(()=>{taps=0},1300);
+   if(taps>=3){
+    display.classList.remove("special");void display.offsetWidth;display.classList.add("special");taps=0;
+    clearTimeout(effectTimer);effectTimer=setTimeout(()=>display.classList.remove("special"),1000);
+   }else{
+    display.animate([{transform:"scale(1)"},{transform:"scale(1.16) rotate(-5deg)"},{transform:"scale(1)"}],{duration:260,easing:"ease-out"});
+   }
+  }
+  display.addEventListener("click",tap);
+  display.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tap()}});
+ };
+ drawPack("faces");
 })();
 </script>
 
