@@ -2416,7 +2416,7 @@ start();
  document.addEventListener("pointerdown",e=>{if(!studio.contains(e.target)&&e.target!==button)close()});
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
  const emojiSegmenter=typeof Intl!=="undefined"&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;
- const emojiPattern=/(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}{2}|[#*0-9]\\uFE0F?\\u20E3)/u;
+ const emojiPattern=/(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/u;
  const isSingleEmoji=value=>{
   if(typeof value!=="string"||!value||value.length>32||!emojiPattern.test(value))return false;
   if(emojiSegmenter)return [...emojiSegmenter.segment(value)].length===1;
