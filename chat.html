@@ -1687,6 +1687,11 @@ function setupMessageEvents() {
 
       if (!Array.isArray(data.reactions) || !data.reactions.length) return;
 
+      if (data.changedEmoji && data.eventId && data.reactions.some(reaction =>
+        reaction.emoji === data.changedEmoji && Number(reaction.user_id) === Number(currentUser?.id))) {
+        window.chatSpacePlayEmojiEffect?.({id:data.id,emoji:data.changedEmoji,effect:"reaction",eventId:data.eventId});
+      }
+
       const list = document.createElement("div");
       list.className = "reaction-list";
 
@@ -2344,8 +2349,23 @@ start();
 .animated-emoji-display.emoji-fire .animated-emoji-art{animation:csFire 1.05s ease-in-out infinite}
 .animated-emoji-display.emoji-like .animated-emoji-art{animation:csThumb 1.6s ease-in-out infinite}
 .animated-emoji-display.emoji-party .animated-emoji-art{animation:csParty 1.9s ease-in-out infinite}
-.animated-emoji-display.emoji-universal .animated-emoji-art{animation:csEmojiUniversal var(--emoji-duration,1.6s) ease-in-out infinite}
-@keyframes csEmojiUniversal{0%,100%{transform:translateY(0) rotate(0) scale(1)}32%{transform:translateY(calc(var(--emoji-lift)*-1)) rotate(var(--emoji-tilt)) scale(var(--emoji-peak))}62%{transform:translateY(2px) rotate(calc(var(--emoji-tilt)*-.55)) scale(.96)}}
+.animated-emoji-display[class*="emoji-motion-"] .animated-emoji-art{animation-duration:var(--emoji-duration,1.5s);animation-delay:calc(var(--emoji-phase,0s)*-1);animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+.animated-emoji-display.emoji-motion-heart .animated-emoji-art{animation-name:csEmojiHeart}
+.animated-emoji-display.emoji-motion-bounce .animated-emoji-art{animation-name:csEmojiBounce}
+.animated-emoji-display.emoji-motion-flame .animated-emoji-art{animation-name:csEmojiFlame}
+.animated-emoji-display.emoji-motion-party .animated-emoji-art{animation-name:csEmojiParty}
+.animated-emoji-display.emoji-motion-punch .animated-emoji-art{animation-name:csEmojiPunch}
+.animated-emoji-display.emoji-motion-float .animated-emoji-art{animation-name:csEmojiFloat}
+.animated-emoji-display.emoji-motion-shock .animated-emoji-art{animation-name:csEmojiShock}
+.animated-emoji-display.emoji-motion-launch .animated-emoji-art{animation-name:csEmojiLaunch}
+@keyframes csEmojiHeart{0%,100%{transform:scale(1)}18%{transform:scale(var(--emoji-peak))}34%{transform:scale(.96)}52%{transform:scale(1.16)}70%{transform:scale(1)}}
+@keyframes csEmojiBounce{0%,100%{transform:translateY(0) rotate(0) scale(1)}30%{transform:translateY(calc(var(--emoji-lift)*-1.8)) rotate(var(--emoji-tilt)) scale(var(--emoji-peak))}58%{transform:translateY(2px) rotate(calc(var(--emoji-tilt)*-.5)) scale(.94)}}
+@keyframes csEmojiFlame{0%,100%{transform:translateY(0) scale(1,1) skewX(0)}25%{transform:translateY(-5px) scale(.94,1.12) skewX(-4deg)}55%{transform:translateY(1px) scale(1.08,.94) skewX(4deg)}}
+@keyframes csEmojiParty{0%,100%{transform:rotate(0) scale(1)}22%{transform:rotate(calc(var(--emoji-spin)*-15deg)) scale(1.12)}48%{transform:rotate(calc(var(--emoji-spin)*16deg)) scale(var(--emoji-peak))}75%{transform:rotate(-5deg) scale(1.04)}}
+@keyframes csEmojiPunch{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-5px) rotate(-12deg) scale(1.08)}50%{transform:translateX(5px) rotate(10deg)}75%{transform:translateY(-5px) scale(1.1)}}
+@keyframes csEmojiFloat{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(calc(var(--emoji-lift)*-1.5)) rotate(var(--emoji-tilt)) scale(var(--emoji-peak))}70%{transform:translateY(3px) rotate(calc(var(--emoji-tilt)*-.4))}}
+@keyframes csEmojiShock{0%,100%{transform:scale(1) rotate(0)}20%{transform:scale(1.16) rotate(-8deg)}30%{transform:scale(.94) rotate(8deg)}45%{transform:scale(1.18) rotate(-5deg)}}
+@keyframes csEmojiLaunch{0%,100%{transform:translateY(0) rotate(0) scale(1)}35%{transform:translateY(-13px) rotate(12deg) scale(1.08)}65%{transform:translateY(3px) rotate(-5deg) scale(.96)}}
 @keyframes csHeartBeat{0%,100%{transform:scale(1)}15%{transform:scale(1.2)}30%{transform:scale(.98)}45%{transform:scale(1.13)}60%{transform:scale(1)}}
 @keyframes csLaugh{0%,100%{transform:translateY(0) rotate(0)}20%{transform:translateY(-7px) rotate(-9deg)}40%{transform:translateY(0) rotate(8deg)}60%{transform:translateY(-4px) rotate(-5deg)}}
 @keyframes csFire{0%,100%{transform:scale(1) skewX(0);filter:drop-shadow(0 0 7px #ff8b28)}50%{transform:scale(1.08,.94) skewX(-3deg);filter:drop-shadow(0 0 17px #ff4b16)}}
@@ -2426,36 +2446,51 @@ start();
  let fxLayer=null;
  const seenEmojiEvents=new Set();
  function getFxLayer(){if(!fxLayer){fxLayer=document.createElement("div");fxLayer.id="emojiFxLayer";document.body.appendChild(fxLayer);}return fxLayer;}
- const emojiParticles={"❤️":["❤️","💗","💕","💖"],"😂":["😂","🤣","💫","✨"],"🔥":["🔥","✨","♨️","🟠"],"👍":["👍","💪","✨","👏"],"🎉":["🎉","🎊","🎈","✨","⭐"]};
  const emojiHash=value=>{let h=2166136261;for(const ch of value){h^=ch.codePointAt(0);h=Math.imul(h,16777619);}return h>>>0;};
- const emojiMotion=value=>{const h=emojiHash(value);return {lift:5+(h%11),tilt:((h>>>4)%25)-12,peak:1.04+((h>>>9)%18)/100,duration:1.25+((h>>>14)%100)/100};};
+ const emojiThemes=[
+  {test:/[❤💕💖💗💓💞💘💝💟❣]/u,particles:["💗","💕","✨","💖"],glow:"#ff4b78",motion:"heart"},
+  {test:/[😂🤣😆😹😜😝🤪]/u,particles:["😂","🤣","💫","✨"],glow:"#ffd166",motion:"bounce"},
+  {test:/[🔥🌋☄️]/u,particles:["🔥","✨","♨️","🟠"],glow:"#ff6a24",motion:"flame"},
+  {test:/[🎉🎊🎈🎁🎀🪅]/u,particles:["🎉","🎊","🎈","⭐"],glow:"#b58cff",motion:"party"},
+  {test:/[👍👎👏🙌🤝🫶💪]/u,particles:["👏","✨","💥","⭐"],glow:"#5ed6c1",motion:"punch"},
+  {test:/[😀😃😄😁😅😇🙂🙃😉😊😍🥰😘😗😙😚🤗🤩🥳]/u,particles:["✨","💫","⭐","🌟"],glow:"#ffd166",motion:"bounce"},
+  {test:/[😢😭🥺😥😓😿💧]/u,particles:["💧","💦","✨","☁️"],glow:"#73baff",motion:"float"},
+  {test:/[⚡🌩️⛈️🌪️💥]/u,particles:["⚡","💥","✨","🌟"],glow:"#9d8cff",motion:"shock"},
+  {test:/[🌸🌺🌻🌼🌷🌹💐🌻🍀🌿🌱🌴🌵]/u,particles:["🌸","🌼","🍃","✨"],glow:"#75d69b",motion:"float"},
+  {test:/[🐶🐱🐼🐻🐰🦊🐸🐵🦁🐯🐨🐷🐮🐧🐦🦋🐢🐙🦄]/u,particles:["💖","✨","🌟","💫"],glow:"#a9d7ff",motion:"bounce"},
+  {test:/[🚀✈️🚗🏎️🚲🛸🚁]/u,particles:["💨","⭐","✨","⚡"],glow:"#79c9ff",motion:"launch"},
+  {test:/[⚽🏀🏈⚾🎾🏐🏉🥎🏓🏸🥊🏆]/u,particles:["💥","⭐","🔥","✨"],glow:"#ffb45e",motion:"bounce"}
+ ];
+ function emojiTheme(emoji){
+  return emojiThemes.find(theme=>theme.test.test(emoji))||{particles:[emoji,"✨","💫","⭐"],glow:"hsl("+ (emojiHash(emoji)%360)+" 90% 65%)",motion:"float"};
+ }
+ function seededRandom(seed){let state=(emojiHash(String(seed))||1)>>>0;return()=>{state=(state+0x6D2B79F5)>>>0;let t=state;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
+ const emojiMotion=value=>{const h=emojiHash(value);return {lift:5+(h%17),tilt:((h>>>4)%37)-18,peak:1.06+((h>>>9)%30)/100,duration:1.05+((h>>>14)%125)/100,phase:(h%900)/1000,spin:((h>>>5)%2?1:-1)};};
  window.chatSpacePlayEmojiEffect=({id,emoji,effect="tap",eventId}={})=>{
   if(!isSingleEmoji(emoji))return;
-  if(eventId){if(seenEmojiEvents.has(eventId))return;seenEmojiEvents.add(eventId);if(seenEmojiEvents.size>120)seenEmojiEvents.delete(seenEmojiEvents.values().next().value);}
+  if(eventId){if(seenEmojiEvents.has(eventId))return;seenEmojiEvents.add(eventId);if(seenEmojiEvents.size>160)seenEmojiEvents.delete(seenEmojiEvents.values().next().value);}
   const target=id?[...document.querySelectorAll(".message")].find(el=>el.dataset.messageId===String(id))?.querySelector(".animated-emoji-display"):null;
-  if(target){target.classList.remove("replay");void target.offsetWidth;target.classList.add("replay");setTimeout(()=>target.classList.remove("replay"),700);}
+  if(target){target.classList.remove("replay");void target.offsetWidth;target.classList.add("replay");setTimeout(()=>target.classList.remove("replay"),760);}
   if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
-  const layer=getFxLayer(),particles=emojiParticles[emoji]||[emoji,"✨","💫",emoji],count=effect==="combo"?24:10;
-  const hue=emojiHash(emoji)%360;
-  const glow=document.createElement("span");glow.className="emoji-fx-glow";glow.style.setProperty("--glow",emoji==="🔥"?"#ff6a24":emoji==="❤️"?"#ff4b78":`hsl(${hue} 90% 65%)`);layer.appendChild(glow);setTimeout(()=>glow.remove(),850);
+  const theme=emojiTheme(emoji),random=seededRandom(eventId||((id||"") + ":" + emoji + ":" + Date.now()));
+  const layer=getFxLayer(),count=effect==="combo"?28:effect==="reaction"?15:12;
+  const glow=document.createElement("span");glow.className="emoji-fx-glow";glow.style.setProperty("--glow",theme.glow);glow.style.setProperty("--fx-duration",effect==="combo"?"1.15s":".85s");layer.appendChild(glow);setTimeout(()=>glow.remove(),1300);
   for(let i=0;i<count;i++){
-   const p=document.createElement("span");p.className="emoji-fx-particle";p.textContent=particles[i%particles.length];
-   p.style.setProperty("--x",(15+Math.random()*70)+"vw");p.style.setProperty("--y",(42+Math.random()*40)+"vh");
-   p.style.setProperty("--dx",((Math.random()-.5)*(effect==="combo"?65:35))+"vw");p.style.setProperty("--dy",(-100-Math.random()*(effect==="combo"?70:45))+"px");
-   p.style.setProperty("--size",(18+Math.random()*(effect==="combo"?27:16))+"px");p.style.setProperty("--dur",(850+Math.random()*450)+"ms");p.style.setProperty("--rot",((Math.random()-.5)*100)+"deg");
-   layer.appendChild(p);setTimeout(()=>p.remove(),1450);
+   const p=document.createElement("span");p.className="emoji-fx-particle";p.textContent=theme.particles[i%theme.particles.length];
+   p.style.setProperty("--x",(12+random()*76)+"vw");p.style.setProperty("--y",(38+random()*48)+"vh");
+   p.style.setProperty("--dx",((random()-.5)*(effect==="combo"?75:48))+"vw");p.style.setProperty("--dy",(-90-random()*(effect==="combo"?115:70))+"px");
+   p.style.setProperty("--size",(17+random()*(effect==="combo"?31:21))+"px");p.style.setProperty("--dur",(850+random()*650)+"ms");p.style.setProperty("--rot",((random()-.5)*150)+"deg");
+   layer.appendChild(p);setTimeout(()=>p.remove(),1600);
   }
  };
  window.chatSpaceRenderEmoji=(bubble,emoji,messageData)=>{
   bubble.replaceChildren();const display=document.createElement("button");display.type="button";display.className="animated-emoji-display";display.setAttribute("aria-label","Replay "+emoji+" animation");
   const art=document.createElement("span");art.className="animated-emoji-art";art.textContent=emoji;display.appendChild(art);bubble.appendChild(display);
-  const semanticStyle={"❤️":"emoji-heart","😂":"emoji-laugh","🔥":"emoji-fire","👍":"emoji-like","🎉":"emoji-party"}[emoji];
-  const motion=emojiMotion(emoji);
-  display.classList.add(semanticStyle||"emoji-universal");
-  display.style.setProperty("--emoji-lift",motion.lift+"px");
-  display.style.setProperty("--emoji-tilt",motion.tilt+"deg");
-  display.style.setProperty("--emoji-peak",motion.peak);
-  display.style.setProperty("--emoji-duration",motion.duration+"s");
+  const theme=emojiTheme(emoji),motion=emojiMotion(emoji);
+  display.classList.add("emoji-motion-"+theme.motion);
+  display.style.setProperty("--emoji-lift",motion.lift+"px");display.style.setProperty("--emoji-tilt",motion.tilt+"deg");
+  display.style.setProperty("--emoji-peak",motion.peak);display.style.setProperty("--emoji-duration",motion.duration+"s");
+  display.style.setProperty("--emoji-phase",motion.phase+"s");display.style.setProperty("--emoji-spin",motion.spin);
   let taps=0,lastTap=0;
   display.addEventListener("click",()=>{
    const now=Date.now();taps=now-lastTap<1500?taps+1:1;lastTap=now;
