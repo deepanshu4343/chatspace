@@ -2303,6 +2303,14 @@ start();
 .message.sticker-message .bubble{background:transparent!important;padding:2px 7px;overflow:visible}
 .sticker-display{position:relative;display:inline-grid;place-items:center;min-width:90px;min-height:90px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
 .sticker-art{font-size:76px;line-height:1.1;filter:drop-shadow(0 7px 10px #0005);transform-origin:center;animation:csStickerFloat 2.4s ease-in-out infinite}
+.sticker-display.tap .sticker-art{animation:csStickerHit .55s cubic-bezier(.2,1.5,.4,1)}
+@keyframes csStickerHit{0%{transform:scale(.65) rotate(-14deg)}45%{transform:scale(1.42) rotate(10deg)}75%{transform:scale(.92) rotate(-5deg)}100%{transform:scale(1)}}
+.sticker-display.tap:before,.sticker-display.tap:after{position:absolute;z-index:2;pointer-events:none;font-size:30px;animation:csStickerFx .85s ease-out both}
+.sticker-display.tap:before{content:"💨⚡";left:-32px;top:-15px}
+.sticker-display.tap:after{content:"🔥💥";right:-30px;bottom:-12px;animation-delay:.06s}
+@keyframes csStickerFx{0%{opacity:0;transform:scale(.2) translateY(12px)}35%{opacity:1;transform:scale(1.2) translateY(-8px)}100%{opacity:0;transform:scale(.8) translateY(-32px)}}
+.sticker-special-burst{position:absolute;inset:-52px -75px;z-index:4;display:grid;place-items:center;font-size:36px;line-height:1.4;white-space:normal;text-align:center;pointer-events:none;text-shadow:0 3px 14px #000;animation:csStickerMega 1.15s ease-out both}
+@keyframes csStickerMega{0%{opacity:0;transform:scale(.15) rotate(-24deg)}22%{opacity:1;transform:scale(1.2) rotate(10deg)}65%{opacity:1;transform:scale(1) rotate(-5deg)}100%{opacity:0;transform:scale(1.7) rotate(18deg)}}
 @keyframes csStickerFloat{0%,100%{transform:translateY(0) rotate(-3deg) scale(1)}50%{transform:translateY(-5px) rotate(3deg) scale(1.04)}}
 .sticker-message .meta{font-size:10px}
 .sticker-special{position:absolute;inset:-15px;pointer-events:none;display:none}
@@ -2397,7 +2405,7 @@ start();
   target.classList.remove("special","tap");void target.offsetWidth;
   target.classList.add(effect==="special"?"special":"tap");
   if(effect==="special"){
-   const burst=document.createElement("span");burst.className="sticker-special-burst";burst.textContent="✨ 🎉 💖 🌟";
+   const burst=document.createElement("span");burst.className="sticker-special-burst";burst.textContent="🎈 ✨ 🦋 💥 🎉 🌟 💖 🎊";
    target.appendChild(burst);setTimeout(()=>burst.remove(),1000);
   }
  };
