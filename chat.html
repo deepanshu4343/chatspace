@@ -1210,6 +1210,8 @@ function showMessage(data, mine, status = "") {
     window.chatSpaceRenderSticker?.(bubble, stickerEmoji, data);
   } else if (animatedEmoji && !data.deleted) {
     item.classList.add("animated-emoji-message");
+    const emojiStyle={"❤️":"emoji-heart","😂":"emoji-laugh","🔥":"emoji-fire","👍":"emoji-like","🎉":"emoji-party"}[animatedEmoji];
+    if(emojiStyle)item.classList.add(emojiStyle);
     window.chatSpaceRenderEmoji?.(bubble, animatedEmoji, data);
   } else {
     const textNode = document.createElement("div");
@@ -2431,7 +2433,7 @@ start();
   bubble.replaceChildren();const display=document.createElement("button");display.type="button";display.className="animated-emoji-display";display.setAttribute("aria-label","Replay "+emoji+" animation");
   const art=document.createElement("span");art.className="animated-emoji-art";art.textContent=emoji;display.appendChild(art);bubble.appendChild(display);
   const style={"❤️":"emoji-heart","😂":"emoji-laugh","🔥":"emoji-fire","👍":"emoji-like","🎉":"emoji-party"}[emoji];
-  display.closest(".message")?.classList.add(style);
+  display.classList.add(style);
   let taps=0,lastTap=0;
   display.addEventListener("click",()=>{
    const now=Date.now();taps=now-lastTap<1500?taps+1:1;lastTap=now;
