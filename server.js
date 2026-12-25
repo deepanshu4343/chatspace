@@ -187,7 +187,7 @@ function onlineList() {
   return [...unique.values()];
 }
 const emojiGraphemeSegmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("en", { granularity: "grapheme" }) : null;
-const singleEmojiPattern = /(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}{2}|[#*0-9]\\uFE0F?\\u20E3)/u;
+const singleEmojiPattern = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)/u;
 function isSingleEmoji(value) {
   if (typeof value !== "string" || !value || value.length > 32 || !singleEmojiPattern.test(value)) return false;
   if (emojiGraphemeSegmenter) return [...emojiGraphemeSegmenter.segment(value)].length === 1;
