@@ -318,6 +318,32 @@ io.on("connection", socket => {
     } catch(error) { console.error("Sticker animation error:",error.message); }
   });
 
+  socket.on("emoji animation", async data => {
+    try {
+      const messageId = Number(data?.id);
+      const allowed = new Set(["❤️", "😂", "🔥", "👍", "🎉"]);
+      const emoji = typeof data?.emoji === "string" ? data.emoji : "";
+      if (!Number.isSafeInteger(messageId) || messageId < 1 || !allowed.has(emoji)) return;
+      const now = Date.now();
+      socket.data.emojiAnimationTimes ||= new Map();
+      const last = socket.data.emojiAnimationTimes.get(messageId) || 0;
+      if (now - last < 140) return;
+      socket.data.emojiAnimationTimes.set(messageId, now);
+      if (socket.data.emojiAnimationTimes.size > 80) socket.data.emojiAnimationTimes.delete(socket.data.emojiAnimationTimes.keys().next().value);
+      const message = await messages.getMessage(messageId, user.id);
+      if (!message || message.deleted_at || String(message.text || "") !== emoji) return;
+      const senderId = Number(message.sender_id), recipientId = Number(message.recipient_id);
+      if (senderId !== user.id && recipientId !== user.id) return;
+      const otherId = senderId === user.id ? recipientId : senderId;
+      if (await contacts.isChatLocked(user.id, otherId) && !socket.unlockedChats.has(String(otherId))) return;
+      const effect = data?.effect === "combo" ? "combo" : "tap";
+      const eventId = messageId + ":" + user.id + ":" + now + ":" + Math.random().toString(36).slice(2, 7);
+      io.to("user:" + user.id).to("user:" + otherId).emit("emoji animation", { id: messageId, emoji, effect, eventId });
+    } catch (error) {
+      console.error("Emoji animation error:", error.message);
+    }
+  });
+
   socket.on("get private history", async data => {
     try {
       if (typeof data?.username !== "string") return;
