@@ -400,8 +400,12 @@ io.on("connection", socket => {
       const message = await messages.getMessage(id, user.id);
       if (!message || message.deleted_at) return;
       const reactions = await messages.toggleReaction(id, user.id, reactionEmoji);
+      const normalizedReactions = reactions.map(row => ({ ...row, user_id: Number(row.user_id) }));
+      const reacted = normalizedReactions.some(row => Number(row.user_id) === user.id && row.emoji === reactionEmoji);
       emitConversation(message, "private message reactions", {
-        id, reactions: reactions.map(row => ({ ...row, user_id: Number(row.user_id) }))
+        id, reactions: normalizedReactions,
+        changedEmoji: reacted ? reactionEmoji : null,
+        eventId: reacted ? (id + ":" + user.id + ":" + Date.now() + ":" + Math.random().toString(36).slice(2, 8)) : null
       });
     } catch (error) { console.error("Reaction error:", error.message); }
   });
