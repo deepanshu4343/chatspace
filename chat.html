@@ -2316,7 +2316,7 @@ start();
 .sticker-tab{border:1px solid #2c4258;background:#16283b;color:#b9cad8;border-radius:18px;padding:7px 11px;font-size:11px;white-space:nowrap}
 .sticker-tab.active{background:#2dd6b3;color:#06251f;border-color:#2dd6b3;font-weight:800}
 .sticker-grid{padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;overflow:auto}
-.sticker-pick{min-height:68px;border:1px solid #263c51;border-radius:14px;background:linear-gradient(145deg,#1a3045,#122236);font-size:37px;display:grid;place-items:center;transition:transform .15s,background .15s}
+.sticker-pick{min-height:68px;border:1px solid #263c51;border-radius:14px;background:linear-gradient(145deg,#1a3045,#122236);display:grid;place-items:center;transition:transform .15s,background .15s}.sticker-pick-art{width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 5px 8px #0006)}.sticker-art-img{width:112px;height:112px;object-fit:contain;display:block;filter:drop-shadow(0 7px 10px #0005)}.sticker-native-fallback{font-size:76px;line-height:1.1}
 .sticker-pick:active{transform:scale(.88);background:#24445b}
 .sticker-foot{padding:8px 12px;border-top:1px solid #273c50;color:#91a6b8;font-size:10px}
 .message.sticker-message .bubble{background:transparent!important;padding:2px 7px;overflow:visible}
@@ -2522,7 +2522,7 @@ start();
  window.chatSpaceRenderSticker=(bubble,emoji,messageData)=>{
   bubble.replaceChildren();
   const display=document.createElement("span");display.className="sticker-display";display.setAttribute("role","button");display.setAttribute("tabindex","0");display.setAttribute("aria-label","Animated sticker. Tap three times for a special effect.");
-  const art=document.createElement("span");art.className="sticker-art";art.textContent=emoji;
+  const art=document.createElement("span");art.className="sticker-art";art.appendChild(makeStickerArt(emoji,"sticker-art-img"));
   const special=document.createElement("span");special.className="sticker-special";
   const hint=document.createElement("span");hint.className="sticker-tap-hint";hint.textContent="Tap 3× for a surprise";
   display.append(art,special,hint);bubble.appendChild(display);
