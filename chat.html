@@ -2556,5 +2556,42 @@ start();
 
 
 
+
+<script>
+(() => {
+  const button = document.getElementById("logout");
+  if (!button) return;
+  button.addEventListener("click", async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    const originalText = button.textContent;
+    button.textContent = "Logging out…";
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      });
+      if (!response.ok) {
+        let message = "Could not log out. Please try again.";
+        try {
+          const data = await response.json();
+          if (data && data.error) message = data.error;
+        } catch (_) {}
+        throw new Error(message);
+      }
+      window.location.replace("/");
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = originalText;
+      if (typeof window.showToast === "function") window.showToast(error.message || "Could not log out. Please try again.");
+      else window.alert(error.message || "Could not log out. Please try again.");
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
