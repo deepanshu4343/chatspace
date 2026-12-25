@@ -555,11 +555,29 @@ router.post("/reset-password", async (req, res) => {
 });
 
 router.post("/logout", (req, res) => {
-  if (!req.session) return res.json({ message: "Logged out." });
+  if (!req.session) {
+    res.clearCookie("chat.sid", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production"
+    });
+    return res.redirect(303, "/");
+  }
+
   req.session.destroy((error) => {
-    if (error) return res.status(500).json({ error: "Logout fail hua." });
-    res.clearCookie("chat.sid");
-    res.json({ message: "Logged out." });
+    if (error) {
+      console.error("Logout session destroy error:", error.message);
+      return res.status(500).send("Could not log out. Please try again.");
+    }
+
+    res.clearCookie("chat.sid", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production"
+    });
+    return res.redirect(303, "/");
   });
 });
 
