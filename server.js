@@ -186,6 +186,13 @@ function onlineList() {
   for (const user of onlineUsers.values()) unique.set(user.id, { id: String(user.id), username: user.username });
   return [...unique.values()];
 }
+const emojiGraphemeSegmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("en", { granularity: "grapheme" }) : null;
+const singleEmojiPattern = /(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}{2}|[#*0-9]\\uFE0F?\\u20E3)/u;
+function isSingleEmoji(value) {
+  if (typeof value !== "string" || !value || value.length > 32 || !singleEmojiPattern.test(value)) return false;
+  if (emojiGraphemeSegmenter) return [...emojiGraphemeSegmenter.segment(value)].length === 1;
+  return Array.from(value).length <= 8;
+}
 function emitConversation(message, event, payload) {
   io.to("user:" + message.sender_id).emit(event, payload);
   io.to("user:" + message.recipient_id).emit(event, payload);
@@ -321,9 +328,8 @@ io.on("connection", socket => {
   socket.on("emoji animation", async data => {
     try {
       const messageId = Number(data?.id);
-      const allowed = new Set(["❤️", "😂", "🔥", "👍", "🎉"]);
       const emoji = typeof data?.emoji === "string" ? data.emoji : "";
-      if (!Number.isSafeInteger(messageId) || messageId < 1 || !allowed.has(emoji)) return;
+      if (!Number.isSafeInteger(messageId) || messageId < 1 || !isSingleEmoji(emoji)) return;
       const now = Date.now();
       socket.data.emojiAnimationTimes ||= new Map();
       const last = socket.data.emojiAnimationTimes.get(messageId) || 0;
@@ -389,11 +395,11 @@ io.on("connection", socket => {
   socket.on("react to private message", async data => {
     try {
       const id = Number(data?.id);
-      const allowed = ["❤️", "😂", "😮", "😢", "👍", "👎", "🔥", "👏", "🎉", "🙏"];
-      if (!Number.isSafeInteger(id) || !allowed.includes(data?.emoji)) return;
+      const reactionEmoji = typeof data?.emoji === "string" ? data.emoji : "";
+      if (!Number.isSafeInteger(id) || !isSingleEmoji(reactionEmoji)) return;
       const message = await messages.getMessage(id, user.id);
       if (!message || message.deleted_at) return;
-      const reactions = await messages.toggleReaction(id, user.id, data.emoji);
+      const reactions = await messages.toggleReaction(id, user.id, reactionEmoji);
       emitConversation(message, "private message reactions", {
         id, reactions: reactions.map(row => ({ ...row, user_id: Number(row.user_id) }))
       });
