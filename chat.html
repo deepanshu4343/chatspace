@@ -87,6 +87,7 @@ aside {
 .profile-info {min-width:0}
 .profile-name {font-weight:bold;overflow-wrap:anywhere}
 .status {color:var(--accent);font-size:12px;margin-top:4px}
+.logout-form{margin-left:auto;display:flex;align-items:center}.logout-form .logout{margin-left:0;cursor:pointer}
 .logout {
   margin-left:auto;background:transparent;
   border:1px solid var(--border);color:var(--muted);
@@ -700,7 +701,7 @@ header{min-height:82px;padding:14px 24px;background:#121a2aeF;border-bottom:1px 
         <div class="profile-name" id="myName">Loading...</div>
         <div class="status" id="myStatus">● Online</div>
       </div>
-      <button class="logout" id="logout">Logout</button>
+      <form method="POST" action="/api/auth/logout" class="logout-form"><button type="submit" class="logout" id="logout">Logout</button></form>
     </div>
   </div>
 
@@ -2556,42 +2557,6 @@ start();
 
 
 
-
-<script>
-(() => {
-  const button = document.getElementById("logout");
-  if (!button) return;
-  button.addEventListener("click", async () => {
-    if (button.disabled) return;
-    button.disabled = true;
-    const originalText = button.textContent;
-    button.textContent = "Logging out…";
-    try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: "{}"
-      });
-      if (!response.ok) {
-        let message = "Could not log out. Please try again.";
-        try {
-          const data = await response.json();
-          if (data && data.error) message = data.error;
-        } catch (_) {}
-        throw new Error(message);
-      }
-      window.location.replace("/");
-    } catch (error) {
-      button.disabled = false;
-      button.textContent = originalText;
-      if (typeof window.showToast === "function") window.showToast(error.message || "Could not log out. Please try again.");
-      else window.alert(error.message || "Could not log out. Please try again.");
-    }
-  });
-})();
-</script>
 
 </body>
 </html>
