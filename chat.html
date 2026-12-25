@@ -1210,8 +1210,6 @@ function showMessage(data, mine, status = "") {
     window.chatSpaceRenderSticker?.(bubble, stickerEmoji, data);
   } else if (animatedEmoji && !data.deleted) {
     item.classList.add("animated-emoji-message");
-    const emojiStyle={"❤️":"emoji-heart","😂":"emoji-laugh","🔥":"emoji-fire","👍":"emoji-like","🎉":"emoji-party"}[animatedEmoji];
-    if(emojiStyle)item.classList.add(emojiStyle);
     window.chatSpaceRenderEmoji?.(bubble, animatedEmoji, data);
   } else {
     const textNode = document.createElement("div");
@@ -2346,6 +2344,8 @@ start();
 .animated-emoji-display.emoji-fire .animated-emoji-art{animation:csFire 1.05s ease-in-out infinite}
 .animated-emoji-display.emoji-like .animated-emoji-art{animation:csThumb 1.6s ease-in-out infinite}
 .animated-emoji-display.emoji-party .animated-emoji-art{animation:csParty 1.9s ease-in-out infinite}
+.animated-emoji-display.emoji-universal .animated-emoji-art{animation:csEmojiUniversal var(--emoji-duration,1.6s) ease-in-out infinite}
+@keyframes csEmojiUniversal{0%,100%{transform:translateY(0) rotate(0) scale(1)}32%{transform:translateY(calc(var(--emoji-lift)*-1)) rotate(var(--emoji-tilt)) scale(var(--emoji-peak))}62%{transform:translateY(2px) rotate(calc(var(--emoji-tilt)*-.55)) scale(.96)}}
 @keyframes csHeartBeat{0%,100%{transform:scale(1)}15%{transform:scale(1.2)}30%{transform:scale(.98)}45%{transform:scale(1.13)}60%{transform:scale(1)}}
 @keyframes csLaugh{0%,100%{transform:translateY(0) rotate(0)}20%{transform:translateY(-7px) rotate(-9deg)}40%{transform:translateY(0) rotate(8deg)}60%{transform:translateY(-4px) rotate(-5deg)}}
 @keyframes csFire{0%,100%{transform:scale(1) skewX(0);filter:drop-shadow(0 0 7px #ff8b28)}50%{transform:scale(1.08,.94) skewX(-3deg);filter:drop-shadow(0 0 17px #ff4b16)}}
@@ -2415,20 +2415,29 @@ start();
  $("stickerTabs").addEventListener("click",e=>{const tab=e.target.closest("[data-pack]");if(tab)drawPack(tab.dataset.pack)});
  document.addEventListener("pointerdown",e=>{if(!studio.contains(e.target)&&e.target!==button)close()});
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
- const interactiveEmoji=new Set(["❤️","😂","🔥","👍","🎉"]);
- window.chatSpaceAnimatedEmoji=text=>interactiveEmoji.has(text)?text:null;
+ const emojiSegmenter=typeof Intl!=="undefined"&&Intl.Segmenter?new Intl.Segmenter("en",{granularity:"grapheme"}):null;
+ const emojiPattern=/(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator}{2}|[#*0-9]\\uFE0F?\\u20E3)/u;
+ const isSingleEmoji=value=>{
+  if(typeof value!=="string"||!value||value.length>32||!emojiPattern.test(value))return false;
+  if(emojiSegmenter)return [...emojiSegmenter.segment(value)].length===1;
+  return Array.from(value).length<=8;
+ };
+ window.chatSpaceAnimatedEmoji=text=>isSingleEmoji(text)?text:null;
  let fxLayer=null;
- const comboState=new Map(), seenEmojiEvents=new Set();
+ const seenEmojiEvents=new Set();
  function getFxLayer(){if(!fxLayer){fxLayer=document.createElement("div");fxLayer.id="emojiFxLayer";document.body.appendChild(fxLayer);}return fxLayer;}
  const emojiParticles={"❤️":["❤️","💗","💕","💖"],"😂":["😂","🤣","💫","✨"],"🔥":["🔥","✨","♨️","🟠"],"👍":["👍","💪","✨","👏"],"🎉":["🎉","🎊","🎈","✨","⭐"]};
+ const emojiHash=value=>{let h=2166136261;for(const ch of value){h^=ch.codePointAt(0);h=Math.imul(h,16777619);}return h>>>0;};
+ const emojiMotion=value=>{const h=emojiHash(value);return {lift:5+(h%11),tilt:((h>>>4)%25)-12,peak:1.04+((h>>>9)%18)/100,duration:1.25+((h>>>14)%100)/100};};
  window.chatSpacePlayEmojiEffect=({id,emoji,effect="tap",eventId}={})=>{
-  if(!interactiveEmoji.has(emoji))return;
+  if(!isSingleEmoji(emoji))return;
   if(eventId){if(seenEmojiEvents.has(eventId))return;seenEmojiEvents.add(eventId);if(seenEmojiEvents.size>120)seenEmojiEvents.delete(seenEmojiEvents.values().next().value);}
   const target=id?[...document.querySelectorAll(".message")].find(el=>el.dataset.messageId===String(id))?.querySelector(".animated-emoji-display"):null;
   if(target){target.classList.remove("replay");void target.offsetWidth;target.classList.add("replay");setTimeout(()=>target.classList.remove("replay"),700);}
   if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
-  const layer=getFxLayer(),particles=emojiParticles[emoji]||[emoji],count=effect==="combo"?22:9;
-  const glow=document.createElement("span");glow.className="emoji-fx-glow";glow.style.setProperty("--glow",emoji==="🔥"?"#ff6a24":emoji==="❤️"?"#ff4b78":"#ffd166");layer.appendChild(glow);setTimeout(()=>glow.remove(),850);
+  const layer=getFxLayer(),particles=emojiParticles[emoji]||[emoji,"✨","💫",emoji],count=effect==="combo"?24:10;
+  const hue=emojiHash(emoji)%360;
+  const glow=document.createElement("span");glow.className="emoji-fx-glow";glow.style.setProperty("--glow",emoji==="🔥"?"#ff6a24":emoji==="❤️"?"#ff4b78":`hsl(${hue} 90% 65%)`);layer.appendChild(glow);setTimeout(()=>glow.remove(),850);
   for(let i=0;i<count;i++){
    const p=document.createElement("span");p.className="emoji-fx-particle";p.textContent=particles[i%particles.length];
    p.style.setProperty("--x",(15+Math.random()*70)+"vw");p.style.setProperty("--y",(42+Math.random()*40)+"vh");
@@ -2440,8 +2449,13 @@ start();
  window.chatSpaceRenderEmoji=(bubble,emoji,messageData)=>{
   bubble.replaceChildren();const display=document.createElement("button");display.type="button";display.className="animated-emoji-display";display.setAttribute("aria-label","Replay "+emoji+" animation");
   const art=document.createElement("span");art.className="animated-emoji-art";art.textContent=emoji;display.appendChild(art);bubble.appendChild(display);
-  const style={"❤️":"emoji-heart","😂":"emoji-laugh","🔥":"emoji-fire","👍":"emoji-like","🎉":"emoji-party"}[emoji];
-  display.classList.add(style);
+  const semanticStyle={"❤️":"emoji-heart","😂":"emoji-laugh","🔥":"emoji-fire","👍":"emoji-like","🎉":"emoji-party"}[emoji];
+  const motion=emojiMotion(emoji);
+  display.classList.add(semanticStyle||"emoji-universal");
+  display.style.setProperty("--emoji-lift",motion.lift+"px");
+  display.style.setProperty("--emoji-tilt",motion.tilt+"deg");
+  display.style.setProperty("--emoji-peak",motion.peak);
+  display.style.setProperty("--emoji-duration",motion.duration+"s");
   let taps=0,lastTap=0;
   display.addEventListener("click",()=>{
    const now=Date.now();taps=now-lastTap<1500?taps+1:1;lastTap=now;
