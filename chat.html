@@ -1232,10 +1232,13 @@ function showMessage(data, mine, status = "") {
     const list = document.createElement("div");
     list.className = "reaction-list";
 
-    data.reactions.forEach(reaction => {
+    const grouped = new Map();
+    data.reactions.forEach(reaction => grouped.set(reaction.emoji, (grouped.get(reaction.emoji) || 0) + 1));
+    grouped.forEach((count, emoji) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = reaction.emoji;
+      button.textContent = emoji + (count > 1 ? " " + count : "");
+      button.setAttribute("aria-label", emoji + ", " + count + " reactions");
       button.addEventListener("click",()=>{button.classList.remove("reaction-pop");void button.offsetWidth;button.classList.add("reaction-pop");});
       list.appendChild(button);
     });
@@ -1689,10 +1692,13 @@ function setupMessageEvents() {
       const list = document.createElement("div");
       list.className = "reaction-list";
 
-      data.reactions.forEach(reaction => {
+      const grouped = new Map();
+      data.reactions.forEach(reaction => grouped.set(reaction.emoji, (grouped.get(reaction.emoji) || 0) + 1));
+      grouped.forEach((count, emoji) => {
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = reaction.emoji;
+        button.textContent = emoji + (count > 1 ? " " + count : "");
+        button.setAttribute("aria-label", emoji + ", " + count + " reactions");
         button.addEventListener("click",()=>{button.classList.remove("reaction-pop");void button.offsetWidth;button.classList.add("reaction-pop");});
         list.appendChild(button);
       });
