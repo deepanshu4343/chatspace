@@ -2437,8 +2437,7 @@ start();
   studio.querySelectorAll(".sticker-tab").forEach(t=>t.classList.toggle("active",t.dataset.pack===name));
   const grid=$("stickerGrid");grid.replaceChildren();
   packs[name].forEach(emoji=>{
-   const pick=document.createElement("button");pick.type="button";pick.className="sticker-pick";pick.appendChild(stickerImage(emoji,"sticker-pick-art"));pick.setAttribute("aria-label","Send "+emoji+" sticker");
-   pick.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();sendSticker(emoji);});grid.appendChild(pick);
+   const pick=document.createElement("button");pick.type="button";pick.className="sticker-pick";pick.dataset.emoji=emoji;pick.appendChild(stickerImage(emoji,"sticker-pick-art"));pick.setAttribute("aria-label","Send "+emoji+" sticker");grid.appendChild(pick);
   });
  }
  function open(){if(!selectedUsername){showToast("Open a private chat to send stickers.");return;}studio.classList.add("open");drawPack(activePack)}
@@ -2454,6 +2453,13 @@ start();
   showToast("Sending sticker…");
  }
  button.addEventListener("click",()=>studio.classList.contains("open")?close():open());
+ grid.addEventListener("click",event=>{
+  const pick=event.target.closest(".sticker-pick");
+  if(!pick||!grid.contains(pick))return;
+  event.preventDefault();event.stopPropagation();
+  const emoji=pick.dataset.emoji;
+  if(emoji)sendSticker(emoji);
+ });
  $("stickerClose").addEventListener("click",close);
  $("stickerTabs").addEventListener("click",e=>{const tab=e.target.closest("[data-pack]");if(tab)drawPack(tab.dataset.pack)});
  document.addEventListener("pointerdown",e=>{if(!studio.contains(e.target)&&e.target!==button)close()});
