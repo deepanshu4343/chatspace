@@ -1829,6 +1829,12 @@ async function start() {
     socket.on("private message", handlePrivateMessage);
     socket.on("private message sent", handleSentMessage);
     socket.on("private message error", data => {
+      for(let i=pendingPrivate.length-1;i>=0;i--){
+        const item=pendingPrivate[i];
+        if(String(item.text||"").startsWith("[[CHATSPACE_STICKER_V1:")){
+          item.element?.remove();pendingPrivate.splice(i,1);
+        }
+      }
       showToast(data?.error || "Message could not be sent.");
     });
 
@@ -2432,18 +2438,20 @@ start();
   const grid=$("stickerGrid");grid.replaceChildren();
   packs[name].forEach(emoji=>{
    const pick=document.createElement("button");pick.type="button";pick.className="sticker-pick";pick.appendChild(stickerImage(emoji,"sticker-pick-art"));pick.setAttribute("aria-label","Send "+emoji+" sticker");
-   pick.addEventListener("click",()=>sendSticker(emoji));grid.appendChild(pick);
+   pick.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();sendSticker(emoji);});grid.appendChild(pick);
   });
  }
  function open(){if(!selectedUsername){showToast("Open a private chat to send stickers.");return;}studio.classList.add("open");drawPack(activePack)}
  function close(){studio.classList.remove("open")}
  function marker(emoji){return "[[CHATSPACE_STICKER_V1:"+emoji+"]]"}
  function sendSticker(emoji){
-  if(!selectedUsername||!socket?.connected){showToast("Open a connected private chat first.");return;}
+  if(!selectedUsername||selectedUsername==="__none__"){showToast("Select a private chat before sending a sticker.");return;}
+  if(!socket?.connected){showToast("Chat is reconnecting. Please try again.");return;}
+  const recipient=selectedUsername;
   const text=marker(emoji),clientId=window.crypto?.randomUUID?.()||(Date.now().toString(36)+Math.random().toString(36).slice(2));
   addPrivateOptimisticMessage(text,null,clientId);
-  socket.emit("private message",{to:selectedUsername,text,replyTo:null,clientId});
-  close();
+  socket.emit("private message",{to:recipient,text,replyTo:null,clientId});
+  showToast("Sending sticker…");
  }
  button.addEventListener("click",()=>studio.classList.contains("open")?close():open());
  $("stickerClose").addEventListener("click",close);
