@@ -356,6 +356,22 @@ input:focus{border-color:#4de2c1;box-shadow:0 0 0 3px #4de2c11c}
 
   </section>
 
+  <!-- EMAIL VERIFICATION CODE -->
+
+  <section class="panel" id="verify" hidden>
+    <form id="verifyCodeForm">
+      <label for="verifyUsername">ChatSpace username</label>
+      <input id="verifyUsername" name="username" type="text" autocomplete="username" minlength="3" maxlength="20" required>
+
+      <label for="verifyCode">6-digit email code</label>
+      <input id="verifyCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="Enter the code from your email" required>
+
+      <p class="hint">The code expires after 10 minutes. You can request another code after 30 seconds, up to five requests per hour.</p>
+      <button class="primary" type="submit">Verify Email</button>
+      <button class="link" id="resendVerificationCode" type="button">Resend code</button>
+    </form>
+  </section>
+
   <!-- FORGOT PASSWORD -->
 
   <section class="panel" id="forgot" hidden>
@@ -578,14 +594,10 @@ $("signupForm").addEventListener("submit", async (event) => {
 
     const result = await api("/api/auth/signup", data);
 
-    showPanel("login");
-
-    showMessage(
-      result.message ||
-      "Account created. Check your email to verify it."
-    );
-
-    $("loginIdentifier").value = data.username;
+    $("verifyUsername").value = data.username;
+    $("verifyCode").value = "";
+    showPanel("verify");
+    showMessage(result.message || "Check your email for the 6-digit verification code.");
 
   } catch (error) {
 
@@ -597,6 +609,40 @@ $("signupForm").addEventListener("submit", async (event) => {
 
   }
 
+});
+
+// RESEND EMAIL VERIFICATION CODE
+$("resendVerificationCode").addEventListener("click", async () => {
+  const button = $("resendVerificationCode");
+  const username = $("verifyUsername").value.trim();
+  button.disabled = true;
+  try {
+    const result = await api("/api/auth/resend-verification-code", { username });
+    showMessage(result.message || "A new code has been sent.");
+  } catch (error) {
+    showMessage(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// EMAIL VERIFICATION CODE
+
+$("verifyCodeForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const result = await api("/api/auth/verify-code", data);
+    showPanel("login");
+    $("loginIdentifier").value = data.username;
+    showMessage(result.message || "Email verified. You can now log in.");
+  } catch (error) {
+    showMessage(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
 });
 
 // NORMAL LOGIN

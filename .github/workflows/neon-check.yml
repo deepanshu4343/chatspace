@@ -1,0 +1,57 @@
+name: Neon migration checks
+
+on:
+  push:
+    branches:
+      - neon-migration-prep
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm install --no-package-lock
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Report production dependency advisories
+        run: npm install --package-lock-only --ignore-scripts && npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
+  schema-migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: chatspace_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chatspace_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm install --no-package-lock
+      - name: Test idempotent Neon schema migration
+        run: npm run test:neon-schema && npm run test:neon-repositories
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/chatspace_test
