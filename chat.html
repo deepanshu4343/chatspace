@@ -2416,12 +2416,22 @@ start();
  const button=document.createElement("button");button.type="button";button.id="stickerButton";button.className="icon-btn";button.textContent="🧸";button.title="Stickers";button.setAttribute("aria-label","Open sticker area");
  composer.insertBefore(button,composer.querySelector("#input"));
  let activePack="faces";
+ function stickerImage(emoji,className){
+  const wrap=document.createElement("span");
+  const image=document.createElement("img");image.className=className;image.alt=emoji;image.decoding="async";image.loading="lazy";
+  const native=document.createElement("span");native.className="sticker-native-fallback";native.textContent=emoji;native.hidden=true;
+  const points=Array.from(emoji).map(char=>"U+"+char.codePointAt(0).toString(16).toUpperCase()).filter(part=>part!=="U+FE0F");
+  const base="https://saeedtahmtan.github.io/telemoji/webp/animated/",stem=points.join("_");
+  const urls=[base+stem+".webp",base+stem+"_1.webp"];let attempt=0;
+  image.onerror=()=>{attempt++;if(attempt<urls.length){image.src=urls[attempt];return;}image.remove();native.hidden=false;};
+  wrap.append(image,native);image.src=urls[0];return wrap;
+ }
  function drawPack(name){
   activePack=name;
   studio.querySelectorAll(".sticker-tab").forEach(t=>t.classList.toggle("active",t.dataset.pack===name));
   const grid=$("stickerGrid");grid.replaceChildren();
   packs[name].forEach(emoji=>{
-   const pick=document.createElement("button");pick.type="button";pick.className="sticker-pick";pick.textContent=emoji;pick.setAttribute("aria-label","Send "+emoji+" sticker");
+   const pick=document.createElement("button");pick.type="button";pick.className="sticker-pick";pick.appendChild(stickerImage(emoji,"sticker-pick-art"));pick.setAttribute("aria-label","Send "+emoji+" sticker");
    pick.addEventListener("click",()=>sendSticker(emoji));grid.appendChild(pick);
   });
  }
